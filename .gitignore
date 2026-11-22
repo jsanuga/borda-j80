@@ -1,0 +1,5 @@
+node_modules/
+dist/
+compartir/
+.pnpm-store/
+.qa/

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#102c36" />
+    <meta
+      name="description"
+      content="Laboratorio de trimado y maniobras del J/80. Programa a tu tripulación y estudia cada maniobra en 3D."
+    />
+    <title>Borda · Simulador J/80</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/" } }
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#vista/simulador" aria-label="Borda, simulador"
+        ><img src="./favicon.svg" width="38" height="38" alt="" /><strong>Borda</strong><span>J/80</span></a
+      >
+      <nav aria-label="Principal">
+        <button data-page="simulador" class="active"><i data-i="box"></i>Simulador</button
+        ><button data-page="navegacion"><i data-i="compass"></i>Navegación continua</button
+        ><button data-page="maniobras"><i data-i="library"></i>Maniobras</button
+        ><button data-page="analisis"><i data-i="chart"></i>Análisis</button>
+      </nav>
+      <div class="top-end">
+        <span class="local"><b></b><span id="local-status">Sesión local</span></span
+        ><button class="help" data-do="help" aria-label="Ayuda"><i data-i="help"></i></button>
+      </div>
+    </header>
+    <main>
+      <section id="simulador">
+        <div class="exercise-head">
+          <div id="maneuver-heading">
+            <div class="context"><span class="context-line"></span>Entrenamiento de regata</div>
+            <button class="title-select" data-do="choose">
+              <h1 id="exercise-title">Virada por avante</h1>
+              <i data-i="down"></i>
+            </button>
+            <div class="subline">
+              <span id="category">Ceñida</span><b>·</b><span id="sails">Mayor y foque</span><b>·</b
+              ><span>5 tripulantes</span>
+            </div>
+          </div>
+          <div id="navigation-heading" hidden>
+            <h1>Navegación continua</h1>
+            <p class="subline">Prepara los ajustes y pulsa Reproducir para aplicarlos.</p>
+          </div>
+          <div class="actions">
+            <button class="btn" data-do="newNavigation" hidden><i data-i="hist"></i>Nueva navegación</button>
+            <button class="btn" data-do="save"><i data-i="save"></i>Guardar</button
+            ><button class="btn primary play" data-do="play"><i data-i="play"></i>Reproducir</button>
+          </div>
+        </div>
+        <div class="navigation-course card" id="navigation-course" hidden>
+          <label
+            ><span id="heading-label">Rumbo de partida</span>
+            <span class="heading-number"
+              ><input
+                id="nav-heading"
+                type="number"
+                min="0"
+                max="359"
+                step="1"
+                required
+                aria-label="Rumbo de compás en grados"
+              />
+              °</span
+            >
+          </label>
+          <label
+            >Rumbo respecto al viento
+            <select id="nav-point">
+              <option value="">Ángulo personalizado</option>
+              <optgroup label="Amurado a estribor">
+                <option value="45">Ceñida · 45° Er.</option>
+                <option value="65">Descuartelar · 65° Er.</option>
+                <option value="90">Través · 90° Er.</option>
+                <option value="120">Largo · 120° Er.</option>
+                <option value="150">Aleta · 150° Er.</option>
+              </optgroup>
+              <optgroup label="Amurado a babor">
+                <option value="-45">Ceñida · 45° Bab.</option>
+                <option value="-65">Descuartelar · 65° Bab.</option>
+                <option value="-90">Través · 90° Bab.</option>
+                <option value="-120">Largo · 120° Bab.</option>
+                <option value="-150">Aleta · 150° Bab.</option>
+              </optgroup>
+              <option value="180">Popa · 180°</option>
+              <option value="0">Proa al viento · 0°</option>
+            </select>
+          </label>
+          <span class="nav-status" id="nav-status" role="status"></span>
+        </div>
+        <div class="workspace">
+          <article class="viewer" id="viewer" aria-label="Visor tridimensional del velero">
+            <div class="viewport" id="viewport">
+              <canvas id="sea" aria-label="Vista orbital del velero J/80"></canvas>
+              <div class="scene-top">
+                <button class="glass cam" data-do="camera">
+                  <i data-i="box"></i><span id="camera-name">Órbita libre</span><i data-i="down"></i></button
+                ><button
+                  class="glass square"
+                  data-do="expand"
+                  aria-label="Ampliar visor"
+                  title="Ampliar visor"
+                >
+                  <i data-i="expand"></i>
+                </button>
+              </div>
+              <div class="scene-tools">
+                <button data-do="zoomIn" aria-label="Acercar"><i data-i="plus"></i></button
+                ><button data-do="zoomOut" aria-label="Alejar"><i data-i="minus"></i></button
+                ><button data-do="resetCamera" aria-label="Centrar cámara" title="Centrar cámara">
+                  <i data-i="target"></i>
+                </button>
+              </div>
+              <div id="bearing" class="bearing" title="Orientación del norte respecto de la cámara">
+                <small>N</small
+                ><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                  <path fill="#183642" d="m18 2 6 22-6-4-6 4z" />
+                  <path fill="#fff" d="m18 33-5.8-9.5 5.8-3.7 5.8 3.7z" />
+                </svg>
+              </div>
+              <span class="scene-credit">J/80 <span>·</span> ONE DESIGN</span>
+            </div>
+            <div class="telemetry">
+              <div>
+                <span><i data-i="waves"></i>Velocidad</span><strong id="m-speed">—</strong><em>kn</em>
+              </div>
+              <div>
+                <span><i data-i="wind"></i>Viento aparente</span><strong id="m-aws">—</strong><em>kn</em>
+              </div>
+              <div>
+                <span><i data-i="sail"></i>Escora</span><strong id="m-heel">—</strong><em id="m-side"></em>
+              </div>
+              <div>
+                <span><i data-i="compass"></i>Rumbo</span><strong id="m-course">—</strong><em>°</em>
+              </div>
+            </div>
+          </article>
+          <aside class="panel">
+            <div class="panel-head">
+              <h2>Configuración</h2>
+              <i data-i="sliders"></i>
+            </div>
+            <div class="tabs">
+              <button data-tab="wind" class="active">Viento</button><button data-tab="trim">Velas</button
+              ><button data-tab="crew">Tripulación</button>
+            </div>
+            <div id="panel-body"></div>
+          </aside>
+        </div>
+        <article class="timeline-card" id="maneuver-timeline">
+          <div class="timeline-head">
+            <div>
+              <span class="section-icon"><i data-i="timeline"></i></span>
+              <h2>Secuencia de maniobra</h2>
+            </div>
+            <div class="sequence-actions">
+              <button class="btn compact" data-do="benchmark">
+                <i data-i="library"></i>Solución canónica
+              </button>
+              <button class="btn compact" data-do="newTask"><i data-i="plus"></i>Añadir tarea</button>
+            </div>
+          </div>
+          <div class="transport">
+            <button class="trans-play" data-do="play" aria-label="Reproducir"><i data-i="play"></i></button
+            ><button class="bare" data-do="rewind" aria-label="Volver al inicio">
+              <i data-i="rewind"></i></button
+            ><output id="time-read">00:00,0</output><span class="time-total" id="total-read"></span
+            ><input id="scrub" type="range" step="0.1" min="0" aria-label="Instante de la maniobra" /><select
+              id="rate"
+              aria-label="Velocidad de reproducción"
+            >
+              <option value=".5">0,5×</option>
+              <option selected value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+          <div id="issues"></div>
+          <div class="timeline-scroll" id="timeline-scroll"><div id="tracks"></div></div>
+        </article>
+        <article class="timeline-card" id="navigation-response" hidden>
+          <div class="timeline-head">
+            <div>
+              <span class="section-icon"><i data-i="chart"></i></span>
+              <h2>Respuesta al ajuste</h2>
+            </div>
+            <span class="nav-clock"><i data-i="clock"></i><output id="nav-clock">00:00,0</output></span>
+          </div>
+          <div class="navigation-data">
+            <table class="navigation-table">
+              <thead>
+                <tr>
+                  <th>Medida</th>
+                  <th>Antes</th>
+                  <th>Ahora</th>
+                  <th>Cambio</th>
+                </tr>
+              </thead>
+              <tbody id="nav-values"></tbody>
+            </table>
+            <div class="navigation-chart">
+              <div class="row-between">
+                <label for="nav-series">Últimos 60 s</label>
+                <select id="nav-series" aria-label="Medida de la gráfica">
+                  <option value="speed">Velocidad</option>
+                  <option value="aws">Viento aparente</option>
+                  <option value="heel">Escora</option>
+                  <option value="heading">Rumbo</option>
+                </select>
+              </div>
+              <canvas id="nav-chart" aria-label="Evolución de la medida seleccionada"></canvas>
+            </div>
+          </div>
+        </article>
+      </section>
+      <section id="maniobras" hidden></section>
+      <section id="analisis" hidden></section>
+    </main>
+    <dialog id="dialog"><div id="dialog-content"></div></dialog>
+    <div id="notice" role="status"></div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
