@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#102c36" />
+    <meta
+      name="description"
+      content="Laboratorio de trimado y maniobras del J/80. Programa a tu tripulación y estudia cada maniobra en 3D."
+    />
+    <title>Borda · Simulador J/80</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/" } }
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#vista/maniobras" aria-label="Borda, simulador"
+        ><img src="./favicon.svg" width="38" height="38" alt="" /><strong>Borda</strong><span>J/80</span></a
+      >
+      <nav aria-label="Principal">
+        <button data-page="maniobras" class="active"><i data-i="library"></i>Maniobras</button>
+        <button data-page="regata"><i data-i="flag"></i>Regata</button>
+      </nav>
+      <div class="top-end">
+        <span class="local"><b></b><span id="local-status">Sesión local</span></span
+        ><button class="help" data-do="help" aria-label="Ayuda"><i data-i="help"></i></button>
+      </div>
+    </header>
+    <main>
+      <section id="simulador" hidden>
+        <div class="exercise-head">
+          <div id="maneuver-heading">
+            <button class="bare library-back" data-page="maniobras">← Maniobras</button>
+            <h1 id="exercise-title"></h1>
+            <p id="editor-origin" class="editor-origin"></p>
+            <div class="subline">
+              <span id="category">Ceñida</span><b>·</b><span id="sails">Mayor y foque</span><b>·</b
+              ><span>5 tripulantes</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="delete-personal" hidden>Eliminar copia</button>
+            <button class="btn" data-page="analisis"><i data-i="chart"></i>Análisis</button>
+            <button class="btn" data-do="save"><i data-i="save"></i>Guardar</button
+            ><button class="btn primary play" data-do="play"><i data-i="play"></i>Reproducir</button>
+          </div>
+        </div>
+        <div class="workspace">
+          <article class="viewer" id="viewer" aria-label="Visor tridimensional del velero">
+            <div class="viewport" id="viewport">
+              <canvas id="sea" aria-label="Vista orbital del velero J/80"></canvas>
+              <div class="scene-top">
+                <button class="glass cam" data-do="camera">
+                  <i data-i="box"></i><span id="camera-name">Órbita libre</span><i data-i="down"></i></button
+                ><button
+                  class="glass square"
+                  data-do="expand"
+                  aria-label="Ampliar visor"
+                  title="Ampliar visor"
+                >
+                  <i data-i="expand"></i>
+                </button>
+              </div>
+              <div class="scene-tools">
+                <button data-do="zoomIn" aria-label="Acercar"><i data-i="plus"></i></button
+                ><button data-do="zoomOut" aria-label="Alejar"><i data-i="minus"></i></button
+                ><button data-do="resetCamera" aria-label="Centrar cámara" title="Centrar cámara">
+                  <i data-i="target"></i>
+                </button>
+              </div>
+              <div id="bearing" class="bearing" title="Orientación del norte respecto de la cámara">
+                <small>N</small
+                ><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                  <path fill="#183642" d="m18 2 6 22-6-4-6 4z" />
+                  <path fill="#fff" d="m18 33-5.8-9.5 5.8-3.7 5.8 3.7z" />
+                </svg>
+              </div>
+              <span class="scene-credit">J/80 <span>·</span> ONE DESIGN</span>
+            </div>
+            <div class="telemetry">
+              <div>
+                <span><i data-i="waves"></i>Velocidad</span><strong id="m-speed">—</strong><em>kn</em>
+              </div>
+              <div>
+                <span><i data-i="wind"></i>Viento aparente</span><strong id="m-aws">—</strong><em>kn</em>
+              </div>
+              <div>
+                <span><i data-i="sail"></i>Escora</span><strong id="m-heel">—</strong><em id="m-side"></em>
+              </div>
+              <div>
+                <span><i data-i="compass"></i>Rumbo</span><strong id="m-course">—</strong><em>°</em>
+              </div>
+            </div>
+          </article>
+          <aside class="panel">
+            <div class="panel-head">
+              <h2>Configuración</h2>
+              <button class="btn compact" data-do="shortcuts">Atajos</button>
+            </div>
+            <div class="tabs">
+              <button data-tab="wind" class="active">Viento</button><button data-tab="trim">Velas</button
+              ><button data-tab="crew">Tripulación</button>
+            </div>
+            <div id="panel-body"></div>
+          </aside>
+        </div>
+        <article class="timeline-card" id="maneuver-timeline">
+          <div class="timeline-head">
+            <div>
+              <span class="section-icon"><i data-i="timeline"></i></span>
+              <h2>Secuencia de maniobra</h2>
+            </div>
+            <div class="sequence-actions">
+              <button class="btn compact" data-do="benchmark">
+                <i data-i="library"></i>Solución canónica
+              </button>
+              <button class="btn compact" data-do="newTask"><i data-i="plus"></i>Añadir tarea</button>
+            </div>
+          </div>
+          <div class="transport">
+            <button class="trans-play" data-do="play" aria-label="Reproducir"><i data-i="play"></i></button
+            ><button class="bare" data-do="rewind" aria-label="Volver al inicio">
+              <i data-i="rewind"></i></button
+            ><output id="time-read">00:00,0</output><span class="time-total" id="total-read"></span
+            ><input id="scrub" type="range" step="0.1" min="0" aria-label="Instante de la maniobra" /><select
+              id="rate"
+              aria-label="Velocidad de reproducción"
+            >
+              <option value=".5">0,5×</option>
+              <option selected value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+          <div id="issues"></div>
+          <div class="timeline-scroll" id="timeline-scroll"><div id="tracks"></div></div>
+        </article>
+
+      </section>
+      <section id="regata" data-panel="helm" data-helm-group="courses" hidden>
+        <div class="exercise-head">
+          <div>
+            <h1>Regata<span class="race-course-title"> barlovento–sotavento</span></h1>
+            <p class="subline">Dos vueltas · 1 milla por tramo · J/80 individual</p>
+          </div>
+          <div class="actions">
+            <button class="btn" data-race="restart">Nueva regata</button>
+            <button class="btn" data-race="results" id="race-show-results" hidden>Resultado</button>
+            <button class="btn primary" id="race-play" data-race="play">Iniciar presalida</button>
+          </div>
+        </div>
+        <div class="race-status card">
+          <div><small id="race-clock-label">Cuenta atrás</small><strong id="race-clock">01:00</strong></div>
+          <div><small>Objetivo</small><strong id="race-stage">Línea de salida</strong></div>
+          <div><small>Viento real</small><strong id="race-wind">—</strong></div>
+          <div><small>Ángulo real</small><strong id="race-twa">—</strong></div>
+          <label
+            >Ritmo
+            <select id="race-rate">
+              <option value="1">1×</option>
+              <option value="5">5×</option>
+              <option value="15">15×</option>
+              <option value="30">30×</option>
+            </select></label
+          >
+        </div>
+        <p id="race-start-alert" role="alert" hidden></p>
+        <div class="race-grid">
+          <article class="viewer">
+            <div class="viewport race-viewport">
+              <canvas id="race-sea" aria-label="J/80 y boyas de regata en 3D"></canvas>
+              <div class="scene-top">
+                <button class="glass cam" data-race="camera" id="race-camera">Órbita libre</button>
+              </div>
+              <div class="scene-tools">
+                <button data-race="zoomIn" aria-label="Acercar">+</button
+                ><button data-race="zoomOut" aria-label="Alejar">−</button>
+              </div>
+            </div>
+            <div class="telemetry">
+              <div><span>Velocidad</span><strong id="race-speed">—</strong><em>kn</em></div>
+              <div><span>Viento aparente</span><strong id="race-aws">—</strong><em>kn</em></div>
+              <div><span>Escora</span><strong id="race-heel">—</strong></div>
+              <div><span>Rumbo</span><strong id="race-bearing">—</strong></div>
+            </div>
+          </article>
+          <article class="card race-map-card">
+            <div class="row-between">
+              <h2>Carta de regata</h2>
+              <select id="race-scale" aria-label="Escala de la carta">
+                <option value="local">Proximidad</option>
+                <option value="course">Recorrido</option>
+              </select>
+            </div>
+            <canvas
+              id="race-map"
+              aria-label="Carta con el J/80, su estela, la línea y las dos balizas, norte arriba"
+            ></canvas>
+            <strong id="race-distance"></strong>
+            <p id="race-instruction"></p>
+          </article>
+          <article class="card race-trim-card">
+            <div class="row-between">
+              <h2>Trimado y pesos</h2>
+              <select id="race-group" aria-label="Controles de trimado y pesos">
+                <option>Mayor</option>
+                <option>Foque</option>
+                <option>Spi</option>
+                <option>Tripulación</option>
+              </select>
+              <button class="btn compact" data-do="shortcuts">Atajos</button>
+            </div>
+            <div id="race-adjustments"></div>
+            <output id="race-feedback" aria-live="polite"></output>
+          </article>
+        </div>
+        <div class="race-panels" role="group" aria-label="Panel de regata">
+          <button data-race-panel="viewer" aria-pressed="false">Visor 3D</button>
+          <button data-race-panel="chart" aria-pressed="false">Carta</button>
+          <button data-race-panel="trim" aria-pressed="false">Trimado</button>
+          <button data-race-panel="helm" aria-pressed="true">Gobierno</button>
+        </div>
+        <article class="card race-government" aria-labelledby="race-government-title">
+          <div class="row-between government-heading">
+            <h2 id="race-government-title">Gobierno</h2>
+            <select id="race-helm-group" aria-label="Controles de gobierno"><option value="courses">Rumbos</option><option value="maneuvers">Maniobras</option><option value="manual">Gobierno manual</option></select>
+            <label class="race-flow"><input type="checkbox" checked id="race-flow" /> Visualizar flujo del viento</label>
+          </div>
+          <div class="government-groups">
+            <section aria-labelledby="race-courses-title">
+              <h3 id="race-courses-title">Rumbos</h3>
+              <div id="race-courses"></div>
+              <div class="race-helm">
+                <button class="btn compact helm-manual" data-race="manual" aria-pressed="false">Gobierno manual</button>
+                <label for="race-heading">Rumbo objetivo</label>
+                <button class="btn compact" data-race="port" aria-label="Restar cinco grados">−5°</button>
+                <span><input type="number" min="0" max="359" step="1" id="race-heading" /> °</span>
+                <button class="btn compact" data-race="starboard" aria-label="Sumar cinco grados">+5°</button>
+              </div>
+            </section>
+            <section aria-labelledby="race-maneuvers-title">
+              <h3 id="race-maneuvers-title">Maniobras</h3>
+              <div id="race-maneuvers"></div>
+              <output id="race-program-state" aria-live="polite"></output>
+              <progress id="race-progress" class="visually-hidden" aria-label="Avance de la maniobra" max="100" value="0" hidden></progress>
+            </section>
+          </div>
+        </article>
+      </section>
+      <section id="maniobras" hidden></section>
+      <section id="analisis" hidden></section>
+    </main>
+    <dialog id="dialog"><div id="dialog-content"></div></dialog>
+    <div id="notice" role="status"></div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
