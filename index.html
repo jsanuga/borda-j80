@@ -18,14 +18,12 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="#vista/simulador" aria-label="Borda, simulador"
+      <a class="brand" href="#vista/maniobras" aria-label="Borda, simulador"
         ><img src="./favicon.svg" width="38" height="38" alt="" /><strong>Borda</strong><span>J/80</span></a
       >
       <nav aria-label="Principal">
-        <button data-page="simulador" class="active"><i data-i="box"></i>Simulador</button
-        ><button data-page="navegacion"><i data-i="compass"></i>Navegación continua</button
-        ><button data-page="maniobras"><i data-i="library"></i>Maniobras</button
-        ><button data-page="analisis"><i data-i="chart"></i>Análisis</button>
+        <button data-page="maniobras" class="active"><i data-i="library"></i>Maniobras</button>
+        <button data-page="regata"><i data-i="flag"></i>Regata</button>
       </nav>
       <div class="top-end">
         <span class="local"><b></b><span id="local-status">Sesión local</span></span
@@ -33,68 +31,23 @@
       </div>
     </header>
     <main>
-      <section id="simulador">
+      <section id="simulador" hidden>
         <div class="exercise-head">
           <div id="maneuver-heading">
-            <div class="context"><span class="context-line"></span>Entrenamiento de regata</div>
-            <button class="title-select" data-do="choose">
-              <h1 id="exercise-title">Virada por avante</h1>
-              <i data-i="down"></i>
-            </button>
+            <button class="bare library-back" data-page="maniobras">← Maniobras</button>
+            <h1 id="exercise-title"></h1>
+            <p id="editor-origin" class="editor-origin"></p>
             <div class="subline">
               <span id="category">Ceñida</span><b>·</b><span id="sails">Mayor y foque</span><b>·</b
               ><span>5 tripulantes</span>
             </div>
           </div>
-          <div id="navigation-heading" hidden>
-            <h1>Navegación continua</h1>
-            <p class="subline">Prepara los ajustes y pulsa Reproducir para aplicarlos.</p>
-          </div>
           <div class="actions">
-            <button class="btn" data-do="newNavigation" hidden><i data-i="hist"></i>Nueva navegación</button>
+            <button class="btn" id="delete-personal" hidden>Eliminar copia</button>
+            <button class="btn" data-page="analisis"><i data-i="chart"></i>Análisis</button>
             <button class="btn" data-do="save"><i data-i="save"></i>Guardar</button
             ><button class="btn primary play" data-do="play"><i data-i="play"></i>Reproducir</button>
           </div>
-        </div>
-        <div class="navigation-course card" id="navigation-course" hidden>
-          <label
-            ><span id="heading-label">Rumbo de partida</span>
-            <span class="heading-number"
-              ><input
-                id="nav-heading"
-                type="number"
-                min="0"
-                max="359"
-                step="1"
-                required
-                aria-label="Rumbo de compás en grados"
-              />
-              °</span
-            >
-          </label>
-          <label
-            >Rumbo respecto al viento
-            <select id="nav-point">
-              <option value="">Ángulo personalizado</option>
-              <optgroup label="Amurado a estribor">
-                <option value="45">Ceñida · 45° Er.</option>
-                <option value="65">Descuartelar · 65° Er.</option>
-                <option value="90">Través · 90° Er.</option>
-                <option value="120">Largo · 120° Er.</option>
-                <option value="150">Aleta · 150° Er.</option>
-              </optgroup>
-              <optgroup label="Amurado a babor">
-                <option value="-45">Ceñida · 45° Bab.</option>
-                <option value="-65">Descuartelar · 65° Bab.</option>
-                <option value="-90">Través · 90° Bab.</option>
-                <option value="-120">Largo · 120° Bab.</option>
-                <option value="-150">Aleta · 150° Bab.</option>
-              </optgroup>
-              <option value="180">Popa · 180°</option>
-              <option value="0">Proa al viento · 0°</option>
-            </select>
-          </label>
-          <span class="nav-status" id="nav-status" role="status"></span>
         </div>
         <div class="workspace">
           <article class="viewer" id="viewer" aria-label="Visor tridimensional del velero">
@@ -146,7 +99,7 @@
           <aside class="panel">
             <div class="panel-head">
               <h2>Configuración</h2>
-              <i data-i="sliders"></i>
+              <button class="btn compact" data-do="shortcuts">Atajos</button>
             </div>
             <div class="tabs">
               <button data-tab="wind" class="active">Viento</button><button data-tab="trim">Velas</button
@@ -186,40 +139,108 @@
           <div id="issues"></div>
           <div class="timeline-scroll" id="timeline-scroll"><div id="tracks"></div></div>
         </article>
-        <article class="timeline-card" id="navigation-response" hidden>
-          <div class="timeline-head">
-            <div>
-              <span class="section-icon"><i data-i="chart"></i></span>
-              <h2>Respuesta al ajuste</h2>
-            </div>
-            <span class="nav-clock"><i data-i="clock"></i><output id="nav-clock">00:00,0</output></span>
+
+      </section>
+      <section id="regata" hidden>
+        <div class="exercise-head">
+          <div>
+            <h1>Regata barlovento–sotavento</h1>
+            <p class="subline">Dos vueltas · 1 milla por tramo · J/80 individual</p>
           </div>
-          <div class="navigation-data">
-            <table class="navigation-table">
-              <thead>
-                <tr>
-                  <th>Medida</th>
-                  <th>Antes</th>
-                  <th>Ahora</th>
-                  <th>Cambio</th>
-                </tr>
-              </thead>
-              <tbody id="nav-values"></tbody>
-            </table>
-            <div class="navigation-chart">
-              <div class="row-between">
-                <label for="nav-series">Últimos 60 s</label>
-                <select id="nav-series" aria-label="Medida de la gráfica">
-                  <option value="speed">Velocidad</option>
-                  <option value="aws">Viento aparente</option>
-                  <option value="heel">Escora</option>
-                  <option value="heading">Rumbo</option>
-                </select>
+          <div class="actions">
+            <button class="btn" data-race="restart">Nueva regata</button>
+            <button class="btn primary" id="race-play" data-race="play">Iniciar presalida</button>
+          </div>
+        </div>
+        <div class="race-status card">
+          <div><small id="race-clock-label">Cuenta atrás</small><strong id="race-clock">01:00</strong></div>
+          <div><small>Objetivo</small><strong id="race-stage">Línea de salida</strong></div>
+          <div><small>Viento real</small><strong id="race-wind">—</strong></div>
+          <div><small>Ángulo real</small><strong id="race-twa">—</strong></div>
+          <label
+            >Ritmo
+            <select id="race-rate">
+              <option value="1">1×</option>
+              <option value="5">5×</option>
+              <option value="15">15×</option>
+              <option value="30">30×</option>
+            </select></label
+          >
+        </div>
+        <div class="race-grid">
+          <article class="viewer">
+            <div class="viewport race-viewport">
+              <canvas id="race-sea" aria-label="J/80 y boyas de regata en 3D"></canvas>
+              <div class="scene-top">
+                <button class="glass cam" data-race="camera" id="race-camera">Órbita libre</button>
               </div>
-              <canvas id="nav-chart" aria-label="Evolución de la medida seleccionada"></canvas>
+              <div class="scene-tools">
+                <button data-race="zoomIn" aria-label="Acercar">+</button
+                ><button data-race="zoomOut" aria-label="Alejar">−</button>
+              </div>
             </div>
-          </div>
-        </article>
+            <div class="telemetry">
+              <div><span>Velocidad</span><strong id="race-speed">—</strong><em>kn</em></div>
+              <div><span>Viento aparente</span><strong id="race-aws">—</strong><em>kn</em></div>
+              <div><span>Escora</span><strong id="race-heel">—</strong></div>
+              <div><span>Rumbo</span><strong id="race-bearing">—</strong></div>
+            </div>
+          </article>
+          <article class="card race-map-card">
+            <div class="row-between">
+              <h2>Carta de regata</h2>
+              <select id="race-scale" aria-label="Escala de la carta">
+                <option value="local">Proximidad</option>
+                <option value="course">Recorrido</option>
+              </select>
+            </div>
+            <canvas
+              id="race-map"
+              aria-label="Carta con el J/80, su estela, la línea y las dos balizas, norte arriba"
+            ></canvas>
+            <strong id="race-distance"></strong>
+            <p id="race-instruction"></p>
+          </article>
+        </div>
+        <div class="race-controls">
+          <article class="card">
+            <h2>Gobierno</h2>
+            <label class="race-program">Maniobra
+              <select id="race-maneuver"><option value="">Seleccionar maniobra…</option></select>
+            </label>
+            <div class="race-program-state"><output id="race-program-state" tabindex="-1" aria-live="polite"></output>
+              <button class="btn compact" data-race="endManeuver" hidden>Pasar a manual</button></div>
+            <div class="race-helm">
+              <button class="btn" data-race="port">−5°</button>
+              <label
+                >Rumbo objetivo <input type="number" min="0" max="359" step="1" id="race-heading" /> °</label
+              >
+              <button class="btn" data-race="starboard">+5°</button>
+            </div>
+            <button class="btn" data-race="tack">Cambiar de amura</button>
+            <label class="race-flow"
+              ><input type="checkbox" checked id="race-flow" /> Visualizar flujo del viento</label
+            >
+          </article>
+          <article class="card">
+            <div class="row-between">
+              <h2>Trimado y pesos</h2>
+              <button class="btn compact" data-do="shortcuts">Atajos</button>
+            </div>
+            <label
+              >Controles
+              <select id="race-group">
+                <option>Mayor</option>
+                <option>Foque</option>
+                <option>Spi</option>
+                <option>Tripulación</option>
+              </select></label
+            >
+            <div id="race-adjustments"></div>
+            <output id="race-feedback" aria-live="polite"></output>
+          </article>
+        </div>
+        <article class="card race-results" id="race-results" hidden></article>
       </section>
       <section id="maniobras" hidden></section>
       <section id="analisis" hidden></section>

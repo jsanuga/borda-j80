@@ -399,6 +399,7 @@ export function createEnvironment(scene) {
   const sea = createSea();
   const sky = createSky();
   const mark = createMark();
+  let raceCourse;
   const air = createAir();
   mark.visible = false;
   scene.add(sky, sea, mark, air);
@@ -409,6 +410,31 @@ export function createEnvironment(scene) {
       const wind = (state.windDir ?? 0) * radians;
       const x = state.x ?? 0;
       const z = state.z ?? 0;
+      if (reference?.kind === 'regata' && !raceCourse) {
+        raceCourse = new THREE.Group();
+        reference.marks.forEach((point, index) => {
+          const buoy = mark.clone();
+          buoy.visible = true;
+          buoy.position.set(-point.x, 0, point.z);
+          if (index < 2) {
+            buoy.children[0].material = buoy.children[0].material.clone();
+            buoy.children[0].material.color.setHex(0x238568);
+          }
+          raceCourse.add(buoy);
+        });
+        const ends = reference.marks.slice(0, 2).map((p) => new THREE.Vector3(-p.x, 0.18, p.z));
+        raceCourse.add(
+          new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(ends),
+            new THREE.LineBasicMaterial({ color: 0xc4dfc4, transparent: true, opacity: 0.8 }),
+          ),
+        );
+        scene.add(raceCourse);
+      }
+      if (raceCourse) {
+        raceCourse.visible = reference?.kind === 'regata';
+        raceCourse.position.set(x, 0, -z);
+      }
       uniforms.clock.value = time;
       uniforms.drift.value.set(-x, z);
       uniforms.axis.value.set(-Math.sin(heading), Math.cos(heading));

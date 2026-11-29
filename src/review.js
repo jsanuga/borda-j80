@@ -1,6 +1,7 @@
 import { exercises, controls, describeAction } from './scenarios.js';
 import { atTime, comparisonKey } from './simulation.js';
 import { canonicalExercise, orderedTasks, performanceMetrics } from './benchmark.js';
+import { libraryCards } from './library.js';
 import { icon } from './icons.js';
 import { $, esc, modal, num, stamp } from './interface.js';
 
@@ -15,7 +16,11 @@ function courseMap(kind) {
     '<svg role="img" aria-label="Trayectoria de ' +
     exercises[kind].name +
     '" class="mini-map" viewBox="0 0 180 95"><path d="M0 25h180M0 50h180M0 75h180M35 0v95M70 0v95M105 0v95M140 0v95" stroke="#c9dcd4" stroke-dasharray="2 4"/><path d="' +
-    lines[kind] +
+    (lines[kind] ||
+      'M90 48l' +
+        -39 * Math.sin((exercises[kind].twa * Math.PI) / 180) +
+        ' ' +
+        -39 * Math.cos((exercises[kind].twa * Math.PI) / 180)) +
     '" fill="none" stroke="#317e70" stroke-width="3" stroke-linecap="round"/>' +
     (kind === 'hoist' || kind === 'drop'
       ? '<circle cx="92" cy="' + (kind === 'hoist' ? 34 : 64) + '" r="4.5" fill="#dc7849"/>'
@@ -23,57 +28,50 @@ function courseMap(kind) {
     '</svg>'
   );
 }
+function maneuverCard(card) {
+  const { config, key, id } = card,
+    exercise = exercises[config.kind];
+  const summary = id
+    ? exercise.name + ' · ' + config.tasks.length + ' órdenes'
+    : exercise.course
+      ? Math.abs(exercise.twa) + '° de viento real · ' + exercise.sails
+      : exercise.goal;
+  return `<article class="exercise-card" data-library-key="${esc(key)}">${courseMap(config.kind)}
+    <h3>${esc(config.name)}</h3><p>${esc(summary)}</p><div class="card-actions">
+    <button class="btn compact" data-card="solution">Consultar solución</button>
+    <button class="btn compact" data-card="simulador">Simulador</button>
+    <button class="btn compact" data-card="analisis">Análisis</button>
+    <button class="btn compact card-copy" data-card="copy">Nueva maniobra basada en esta</button></div></article>`;
+}
 export function renderLibrary(saved) {
+  const cards = libraryCards(saved);
+  const section = (title, items, empty = '') =>
+    '<h2 class="section-title">' +
+    title +
+    '</h2>' +
+    (items.length
+      ? '<div class="library-grid">' + items.map(maneuverCard).join('') + '</div>'
+      : '<p class="empty">' + empty + '</p>');
   $('maniobras').innerHTML =
-    '<div class="page-head"><div><div class="context"><span class="context-line"></span>Biblioteca local</div><h1>Maniobras</h1><p>Elige una secuencia de partida o recupera una que hayas guardado.</p></div></div><div class="library-grid">' +
-    Object.entries(exercises)
-      .map(
-        ([k, e]) =>
-          '<article class="exercise-card"><button class="exercise-open" data-kind="' +
-          k +
-          '">' +
-          courseMap(k) +
-          '<h3>' +
-          e.name +
-          '</h3><p>' +
-          e.goal +
-          '</p></button><button class="btn compact" data-ref-kind="' +
-          k +
-          '">Consultar solución</button></article>',
-      )
-      .join('') +
-    '</div><h2 class="section-title">Mis maniobras</h2>' +
-    (saved.length
-      ? saved
-          .map(
-            (s) =>
-              '<div class="saved-row">' +
-              icon('save') +
-              '<div><strong>' +
-              esc(s.config.name) +
-              '</strong><br><small>' +
-              esc(exercises[s.config.kind].category) +
-              ' · ' +
-              s.config.tasks.length +
-              ' tareas · ' +
-              new Date(s.date).toLocaleDateString('es-ES') +
-              '</small></div><div class="row-actions"><button class="btn compact" data-open="' +
-              s.id +
-              '">Abrir</button><button class="bare" data-delete="' +
-              s.id +
-              '" aria-label="Eliminar ' +
-              esc(s.config.name) +
-              '">' +
-              icon('trash', 16) +
-              '</button></div></div>',
-          )
-          .join('')
-      : '<p class="empty">Guarda una maniobra desde el simulador para volver a entrenarla aquí.</p>');
+    '<div class="page-head"><div><h1>Maniobras</h1><p>Programa y compara con un viento común de 12 kn del 325°.</p></div></div>' +
+    section(
+      'Mis maniobras',
+      cards.filter((c) => c.id),
+      'Elige «Nueva maniobra basada en esta» en cualquier tarjeta para crear tu primera copia.',
+    ) +
+    section(
+      'Maniobras de partida',
+      cards.filter((c) => !c.id && !exercises[c.config.kind].course),
+    ) +
+    section(
+      'Rumbos de partida',
+      cards.filter((c) => !c.id && exercises[c.config.kind].course),
+    );
 }
 export function references(config, attempts) {
   const choices = attempts.filter((a) => comparisonKey(a.config) === comparisonKey(config));
   return [
-    { id: 'base', label: 'Solución canónica', config: canonicalExercise(config.kind, config) },
+    { id: 'base', label: 'Solución canónica', config: canonicalExercise(config.kind) },
     ...choices.map((a, i) => ({
       id: a.id,
       label:
@@ -111,7 +109,7 @@ function orderAnchor(task, config) {
   return anchor + (task.offset ? ' + ' + num(task.offset) + ' s' : '');
 }
 
-export function showReference(config, run, current) {
+export function showReference(config, run, current, card = null) {
   const exercise = exercises[config.kind];
   const rows = orderedTasks(config, run)
     .map((task) => {
@@ -123,17 +121,23 @@ export function showReference(config, run, current) {
       <td>${esc(orderAnchor(task, config))}</td></tr>`;
     })
     .join('');
-  const conditions = current
-    ? 'Mismo viento, aparejo, trimado inicial y reparto de pesos que tu intento.'
-    : 'Condiciones iniciales de la plantilla.';
+  const conditions =
+    'Rumbo inicial ' + num(run.frames[0].heading, 0) + '° · ' + Math.abs(exercise.twa) + '° de viento real';
+  const trim = Object.entries(config.trim)
+    .map(([key, v]) => esc(controls[key][0]) + ' ' + num(v, 0) + ' %')
+    .join(' · ');
+  const seats = config.crew
+    .map((c) => esc(c.role) + ' ' + num(c.mass, 0) + ' kg · ' + num(c.pos, 0) + ' %')
+    .join(' / ');
   modal(
-    'Solución canónica',
+    card?.id ? 'Solución de mi maniobra' : 'Solución canónica',
     `<div class="dialog-body benchmark-sheet">
-    <h3>${esc(exercise.name)}</h3><p>${esc(exercise.briefing)}</p>
+    <h3>${esc(config.name)}</h3><p>${esc(card?.id ? 'Basada en «' + exercise.name + '».' : exercise.briefing)}</p>
     <div class="reference-conditions"><strong>${num(config.wind.speed, 0)} kn · ${num(config.wind.dir, 0)}°</strong>
     <span>${conditions}</span></div>
+    <details ${config.tasks.length ? '' : 'open'}><summary>Trimado y tripulación iniciales</summary><p>${trim}</p><p>${seats}</p></details>
     <div class="table-scroll"><table><caption>Secuencia de los cinco puestos</caption><thead><tr>
-    <th>Tiempo</th><th>Puesto</th><th>Orden y ajuste</th><th>Depende de</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <th>Tiempo</th><th>Puesto</th><th>Orden y ajuste</th><th>Depende de</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Rumbo estable, sin órdenes programadas.</td></tr>'}</tbody></table></div>
     ${
       run.errors.length
         ? '<p class="warning">' + run.errors.map(esc).join('<br>') + '</p>'
@@ -148,7 +152,9 @@ export function showReference(config, run, current) {
       (current
         ? '<button class="btn" data-do="resetExercise" title="Volver a los ajustes, la tripulación y las tareas de la plantilla original">Restablecer maniobra completa</button>' +
           '<button class="btn dark" data-do="compareCanonical">Comparar con mi intento</button>'
-        : '<button class="btn dark" data-kind="' + config.kind + '">Practicar esta maniobra</button>'),
+        : '<button class="btn dark" data-card="simulador" data-key="' +
+          esc(card.key) +
+          '">Simulador</button>'),
   );
 }
 
@@ -210,13 +216,13 @@ export function renderReview(config, run, refs, refId, refRun) {
     )
     .join('');
   $('analisis').innerHTML =
-    '<div class="page-head"><div><div class="context"><span class="context-line"></span>' +
+    '<div class="page-head"><div><button class="bare library-back" data-page="maniobras">← Maniobras</button><div class="context"><span class="context-line"></span>' +
     esc(config.name) +
     '</div><h1>Análisis de la maniobra</h1><p>' +
     esc(exercises[config.kind].goal) +
-    '</p></div><button class="btn" data-do="record">' +
+    '</p></div><div class="actions"><button class="btn" data-page="simulador">Simulador</button><button class="btn" data-do="record">' +
     icon('save') +
-    'Guardar intento</button></div>' +
+    'Guardar intento</button></div></div>' +
     (run.errors.length ? '<div class="warning">' + run.errors.map(esc).join('<br>') + '</div>' : '') +
     '<div class="metrics-grid">' +
     cards +
@@ -278,14 +284,19 @@ export function renderReview(config, run, refs, refId, refRun) {
     Math.max(run.duration, refRun?.duration || 0) +
     '" step="0.1" id="analysis-scrub" aria-label="Instante del análisis"></div>' +
     '<p class="analysis-note"><strong>' +
-    (goals[config.kind] && !run.errors.length ? 'Objetivo alcanzado.' : 'Objetivo pendiente.') +
+    (exercises[config.kind].course
+      ? 'Rumbo de partida a ' + Math.abs(exercises[config.kind].twa) + '°.'
+      : goals[config.kind] && !run.errors.length
+        ? 'Objetivo alcanzado.'
+        : 'Objetivo pendiente.') +
     '</strong> Velocidad final ' +
     num(metrics.end) +
     ' kn · Referencia polar en el rumbo de salida ' +
     num(metrics.target) +
     ' kn. La polar describe navegación estabilizada. El flujo y los tiempos de maniobra son estimaciones.</p>' +
-    (refRun && selected ? compareOrders(config, run, selected.config, refRun) : '') +
-    '<h2 class="section-title">Órdenes y señales de las velas</h2><div class="card">' +
+    (refRun && selected && (config.tasks.length || selected.config.tasks.length)
+      ? compareOrders(config, run, selected.config, refRun) : '') +
+    (run.events.length ? '<h2 class="section-title">Órdenes y señales de las velas</h2><div class="card">' +
     run.events
       .map(
         (e) =>
@@ -300,9 +311,9 @@ export function renderReview(config, run, refs, refId, refRun) {
           '</small></button>',
       )
       .join('') +
-    '</div>';
+    '</div>' : '');
 }
-export function drawChart(canvas, series, track, time, options = {}) {
+function drawChart(canvas, series, track, time) {
   if (!canvas.clientWidth) return;
   const width = canvas.clientWidth,
     height = canvas.clientHeight,
@@ -319,13 +330,6 @@ export function drawChart(canvas, series, track, time, options = {}) {
     maxX = Math.max(1, ...points.map((p) => p[0]));
   let minY = Math.min(0, ...points.map((p) => p[1])),
     maxY = Math.max(1, ...points.map((p) => p[1]));
-  if (options.window) {
-    minX = Math.max(0, time - options.window);
-    maxX = minX + options.window;
-    const values = points.map((p) => p[1]);
-    minY = Math.min(...values) - 0.4;
-    maxY = Math.max(...values) + 0.4;
-  }
   const l = 36,
     r = 12,
     top = 18,
@@ -355,14 +359,9 @@ export function drawChart(canvas, series, track, time, options = {}) {
     ctx.lineTo(width - r, y(n));
     ctx.stroke();
     ctx.fillStyle = '#617775';
-    const label = options.compass ? ((n % 360) + 360) % 360 : n;
-    ctx.fillText(num(label, maxY - minY < 10 ? 1 : 0), 2, y(n) + 3);
+    ctx.fillText(num(n, maxY - minY < 10 ? 1 : 0), 2, y(n) + 3);
   }
-  ctx.fillText(
-    track ? 'Oeste / este (m)' : options.window ? num(minX, 0) + ' s' : 'Tiempo (s)',
-    l,
-    height - 4,
-  );
+  ctx.fillText(track ? 'Oeste / este (m)' : 'Tiempo (s)', l, height - 4);
   if (!track) ctx.fillText(num(maxX, 0), width - r - 12, height - 4);
   if (track) ctx.fillText('N ↑', width - r - 25, 14);
   for (const line of [...series].reverse()) {

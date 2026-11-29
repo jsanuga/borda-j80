@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { controls, sailGroups, crewColors, exercises, describeAction, referenceRig } from './scenarios.js';
+import { controls, sailGroups, crewColors, describeAction, referenceRig } from './scenarios.js';
 
 export const esc = (value) =>
   String(value ?? '').replace(
@@ -51,28 +51,22 @@ export function range(label, scope, key, value, min, max, unit, ends) {
     '</span></div></div>'
   );
 }
-export function renderPanel(config, tab, sail, flow, continuous = false) {
+export function renderPanel(config, tab, sail, flow) {
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   let html = '';
   if (tab === 'wind') {
     html =
-      range('Intensidad del viento', 'wind', 'speed', config.wind.speed, 0, 30, 'kn', ['0 kn', '30 kn']) +
-      range('Dirección del viento', 'wind', 'dir', config.wind.dir, 0, 359, '°', ['N · 0°', '359°']) +
+      '<div class="reference-conditions"><strong>' + config.wind.speed + ' kn · ' + config.wind.dir + '°</strong><span>Viento común de programación</span></div>' +
       '<div class="panel-line"></div><div class="toggle-line"><span>' +
       icon('wind', 16) +
       'Visualizar flujo</span><button class="switch" data-do="flow" role="switch" aria-label="Visualizar flujo" aria-checked="' +
       flow +
       '"></button></div>' +
-      '<button class="detail-btn" data-do="weather"><span>' +
-      icon('sliders', 15) +
-      'Rachas y gradiente</span>' +
-      icon('plus', 14) +
-      '</button>' +
       '<div class="air-readout"><span>Ángulo aparente<strong id="air-angle">—</strong></span><span>Presión dinámica<strong id="air-pressure">—</strong></span></div>';
   } else if (tab === 'trim') {
     html =
       '<div class="row-between" style="margin-bottom:14px"><strong style="font-size:14px">' +
-      (continuous ? 'Ajuste preparado' : 'Ajuste inicial') +
+      'Ajuste inicial' +
       '</strong><select id="sail-group" aria-label="Vela">' +
       Object.keys(sailGroups)
         .map((s) => '<option ' + (s === sail ? 'selected' : '') + '>' + s + '</option>')
@@ -123,21 +117,15 @@ export function renderPanel(config, tab, sail, flow, continuous = false) {
           esc(c.role) +
           '">' +
           icon('sliders', 14) +
-          '</button></div>' +
-          (continuous
-            ? range('Posición de ' + c.role, 'crewPos', i, c.pos, -100, 100, '%', ['Babor', 'Estribor'])
-            : ''),
+          '</button></div>',
       )
       .join('');
   }
   html +=
     '<div class="reset-settings"><button class="btn compact" data-do="resetSettings" title="' +
-    (continuous
-      ? 'Preparar la navegación canónica para este ángulo de viento real y esta amura'
-      : 'Recuperar el viento, las velas, el aparejo y los cinco puestos de la plantilla') +
-    '">' +
+    'Recuperar las velas, el aparejo y los cinco puestos de la plantilla">' +
     icon('hist', 15) +
-    'Restablecer viento, velas y tripulación</button></div>';
+    'Restablecer velas y tripulación</button></div>';
   $('panel-body').innerHTML = html;
 }
 export function renderTimeline(config, run) {
@@ -268,10 +256,10 @@ export function formModal(title, id, fields, submit = 'Aplicar', extra = '', hin
       '</button>',
   );
 }
-export function rigModal(config, continuous = false) {
+export function rigModal(config) {
   const r = config.rig || referenceRig(config.wind.speed);
   formModal(
-    continuous ? 'Reglaje del aparejo' : 'Reglaje inicial del aparejo',
+    'Reglaje inicial del aparejo',
     'rig-form',
     field('Obenques altos', input('upper', r.upper, 20, 38)) +
       field('Intermedios', input('intermediate', r.intermediate, 0, 34)) +
@@ -280,45 +268,12 @@ export function rigModal(config, continuous = false) {
       '<button type="button" class="btn full" data-do="rigPreset">Cargar referencia para ' +
       config.wind.speed +
       ' kn</button>',
-    continuous ? 'Preparar' : 'Aplicar',
+    'Aplicar',
     '',
     'Las tres tensiones usan la escala Loos B. La matriz de North Sails orienta los valores de partida. El efecto sobre la profundidad de las velas es aproximado.',
   );
 }
-export function weatherModal(config, run) {
-  const w = config.wind;
-  formModal(
-    'Rachas y gradiente',
-    'weather-form',
-    field('Incremento de racha (kn)', input('gust', w.gust, -15, 25)) +
-      field('Role (°)', input('shift', w.shift, -90, 90)) +
-      field(run ? 'Inicio del pulso (s)' : 'Segundos después de reproducir', input('at', w.at, 0, 180, 0.1)) +
-      field('Duración del pulso (s)', input('length', w.length, 1, 120, 0.1)) +
-      (run
-        ? field(
-            'Situar el inicio en una orden',
-            select(
-              'atTask',
-              [
-                ['', 'Instante indicado'],
-                ...config.tasks
-                  .filter((t) => run.spans[t.id])
-                  .map((t) => [t.id, t.label + ' · ' + stamp(run.spans[t.id].start)]),
-              ],
-              '',
-            ),
-            true,
-          )
-        : '') +
-      field('Gradiente de velocidad (kn)', input('shear', w.shear, -10, 16, 0.5)) +
-      field('Giro vertical (°)', input('veer', w.veer, -35, 35)),
-    run ? 'Aplicar' : 'Preparar',
-    '',
-    (run ? 'El inicio elegido queda fijado al mismo segundo para comparar intentos. ' : '') +
-      'El pulso alcanza su máximo a mitad de su duración. El gradiente indica la diferencia entre la superficie y los 10 m.',
-  );
-}
-export function crewModal(crew, i, continuous = false) {
+export function crewModal(crew, i) {
   formModal(
     'Ajustar tripulante',
     'crew-form',
@@ -328,10 +283,10 @@ export function crewModal(crew, i, continuous = false) {
       field('Puesto', '<input required maxlength="30" name="role" value="' + esc(crew.role) + '">', true) +
       field('Peso (kg)', input('mass', crew.mass, 35, 130)) +
       field(
-        continuous ? 'Posición objetivo (%)' : 'Posición inicial (%)',
+        'Posición inicial (%)',
         input('pos', crew.pos, -100, 100, 'any'),
       ),
-    continuous ? 'Preparar' : 'Aplicar',
+    'Aplicar',
     '',
     '−100 % corresponde a la banda de babor, 0 % a crujía y +100 % a estribor.',
   );
@@ -457,23 +412,4 @@ export function taskValues(form) {
     edge: data.edge,
     offset: Number(data.offset),
   };
-}
-export function chooseModal(current) {
-  modal(
-    'Elegir maniobra',
-    '<div class="dialog-body dialog-list">' +
-      Object.entries(exercises)
-        .map(
-          ([k, e]) =>
-            '<button class="dialog-choice" data-kind="' +
-            k +
-            '"><span>' +
-            esc(e.name) +
-            '</span>' +
-            (k === current ? icon('check', 16) : '<small>' + esc(e.category) + '</small>') +
-            '</button>',
-        )
-        .join('') +
-      '</div>',
-  );
 }

@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Borda · Simulador J/80")]
 [assembly: AssemblyProduct("Borda")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 
 internal static class Borda
 {
@@ -16,7 +16,7 @@ internal static class Borda
     {
         try
         {
-            string html = ExtractHtml(Path.Combine(Path.GetTempPath(), "Borda-J80"));
+            string html = ExtractHtml(Path.Combine(Path.GetTempPath(), "Borda-J80-v2"));
             Process.Start(new ProcessStartInfo(html) { UseShellExecute = true });
         }
         catch (Exception error)

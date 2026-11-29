@@ -196,7 +196,7 @@ function currentValue(key, s, crew) {
   if (key === 'move') return s.crew[crew] * 100;
   return s.trim[key];
 }
-function makeAction(t, s) {
+export function makeAction(t, s) {
   const from = currentValue(t.key, s, t.crew);
   let to = t.value;
   if (t.key === 'helm') to = from + t.value;
@@ -205,7 +205,7 @@ function makeAction(t, s) {
   else if (t.mode === 'signal') to = t.value < 0 ? 0 : 100;
   return { from, to, start: s.t, end: null };
 }
-function advanceAction(t, action, s, elapsed) {
+export function advanceAction(t, action, s, elapsed) {
   const span = Math.max(STEP, t.duration);
   const progress = bound(elapsed / span, 0, 1);
   let v = action.from + (action.to - action.from) * progress;
@@ -235,14 +235,47 @@ function advanceAction(t, action, s, elapsed) {
   }
   return progress >= 1 || (t.mode === 'signal' && v === action.to);
 }
+export function orderedSequence(tasks) {
+  const ordered = [],
+    visited = new Set();
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  function visit(task) {
+    if (!task || visited.has(task.id)) return;
+    visited.add(task.id);
+    visit(byId.get(task.after));
+    ordered.push(task);
+  }
+  tasks.forEach(visit);
+  return ordered;
+}
+
+// Finish running orders before releasing their dependants at the same instant.
+export function stepSequence(tasks, spans, time, start, apply, onStart, onEnd) {
+  for (const task of tasks) {
+    const action = spans[task.id];
+    if (action && action.end == null && apply(task, action, time - action.start)) {
+      action.end = time;
+      onEnd?.(task, action);
+    }
+  }
+  for (const task of tasks) {
+    if (spans[task.id]) continue;
+    const anchor = task.after ? spans[task.after]?.[task.edge] : 0;
+    if (anchor == null || time + 0.00001 < anchor + task.offset) continue;
+    const action = start(task);
+    spans[task.id] = action;
+    onStart?.(task);
+    apply(task, action, 0);
+  }
+}
+
 export function simulate(config) {
   const s = initialBoat(config),
     frames = [snapshot(s)],
     events = [],
     errors = taskErrors(config.tasks),
     spans = {};
-  const anchors = new Map(),
-    conflictKeys = new Set();
+  const conflictKeys = new Set();
   const base = exercises[config.kind];
   let horizon = base.duration;
   const last = () => Object.values(spans).reduce((a, b) => Math.max(a, b.end ?? b.start), 0);
@@ -250,38 +283,19 @@ export function simulate(config) {
   let backed = false,
     collapsed = false;
   const maxTime = 300;
-  const ordered = [];
-  const visited = new Set();
-  const byId = new Map(config.tasks.map((t) => [t.id, t]));
-  function order(task) {
-    if (!task || visited.has(task.id)) return;
-    visited.add(task.id);
-    order(byId.get(task.after));
-    ordered.push(task);
-  }
-  config.tasks.forEach(order);
+  const ordered = orderedSequence(config.tasks);
   for (let tick = 1; tick <= maxTime / STEP; tick++) {
     s.t = Number((tick * STEP).toFixed(1));
     s.rudder = 0;
-    for (const t of ordered) {
-      const action = anchors.get(t.id);
-      if (action && action.end == null && advanceAction(t, action, s, s.t - action.start)) {
-        action.end = s.t;
-        if (action.outcome === 'limit')
-          tag('Tope de recorrido', t.label + ' · La señal prevista no se alcanzó.', t.id);
-        if (action.outcome === 'signal') tag('Señal alcanzada', t.label, t.id);
-      }
-    }
-    for (const t of ordered) {
-      if (!anchors.has(t.id)) {
-        const dep = t.after ? anchors.get(t.after) : null;
-        const anchor = t.after ? dep?.[t.edge] : 0;
-        if (anchor == null || s.t + 0.00001 < anchor + t.offset) continue;
-        const action = makeAction(t, s);
-        anchors.set(t.id, action);
-        spans[t.id] = action;
+    stepSequence(
+      ordered,
+      spans,
+      s.t,
+      (task) => makeAction(task, s),
+      (task, action, elapsed) => advanceAction(task, action, s, elapsed),
+      (t) => {
         for (const other of config.tasks) {
-          const a = anchors.get(other.id);
+          const a = spans[other.id];
           if (
             other.id !== t.id &&
             a &&
@@ -304,9 +318,13 @@ export function simulate(config) {
           }
         }
         tag(t.label, config.crew[t.crew].role, t.id);
-        advanceAction(t, action, s, 0);
-      }
-    }
+      },
+      (task, action) => {
+        if (action.outcome === 'limit')
+          tag('Tope de recorrido', task.label + ' · La señal prevista no se alcanzó.', task.id);
+        if (action.outcome === 'signal') tag('Señal alcanzada', task.label, task.id);
+      },
+    );
     advanceBoat(s, config);
     if (s.backed !== backed) {
       tag(
@@ -322,7 +340,7 @@ export function simulate(config) {
     }
     frames.push(snapshot(s));
     if (s.t >= horizon) {
-      const pending = config.tasks.some((t) => anchors.get(t.id)?.end == null);
+      const pending = config.tasks.some((t) => spans[t.id]?.end == null);
       if (!pending) {
         horizon = Math.max(horizon, Math.ceil(last() + 9));
         if (s.t >= horizon) break;
@@ -331,7 +349,7 @@ export function simulate(config) {
     }
   }
   for (const t of config.tasks)
-    if (anchors.get(t.id)?.end == null && !errors.length)
+    if (spans[t.id]?.end == null && !errors.length)
       errors.push('La secuencia supera los ' + maxTime + ' s o contiene una orden sin resolver.');
   const startTurn = config.tasks.find((t) => t.key === 'helm');
   const turnAt = spans[startTurn?.id]?.start || 0;
@@ -386,11 +404,5 @@ export function atTime(run, t) {
   return run.frames[bound(Math.round(t / STEP), 0, run.frames.length - 1)];
 }
 export function comparisonKey(config) {
-  return JSON.stringify([
-    config.kind,
-    config.wind,
-    config.rig || referenceRig(config.wind.speed),
-    config.trim,
-    config.crew.map((c) => [c.pos, c.mass]),
-  ]);
+  return JSON.stringify([config.kind, config.wind]);
 }

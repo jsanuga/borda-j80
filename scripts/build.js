@@ -1,4 +1,4 @@
-import { mkdir, cp, readFile, writeFile, readdir } from 'node:fs/promises';
+import { mkdir, cp, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { resolve, join, relative } from 'node:path';
@@ -64,6 +64,11 @@ export async function build() {
   await mkdir(out, { recursive: true });
   for (const name of ['src', 'index.html', 'style.css', 'manifest.webmanifest', 'favicon.svg'])
     await cp(join(root, name), join(out, name), { recursive: true });
+  const modules = new Set(await readdir(join(root, 'src')));
+  for (const file of await readdir(join(out, 'src'), { withFileTypes: true })) {
+    if (file.isFile() && file.name.endsWith('.js') && !modules.has(file.name))
+      await unlink(join(out, 'src', file.name));
+  }
   await mkdir(join(out, 'vendor'), { recursive: true });
   for (const file of ['three.module.min.js', 'three.core.min.js'])
     await cp(join(root, 'node_modules/three/build', file), join(out, 'vendor', file));

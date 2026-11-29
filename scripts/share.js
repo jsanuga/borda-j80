@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { root } from './build.js';
 
 const releaseDir = join(root, 'compartir');
-const releaseName = 'Borda-J80-v1';
+const releaseName = 'Borda-J80-v2';
 const [template, css, icon, license, result] = await Promise.all([
   readFile(join(root, 'index.html'), 'utf8'),
   readFile(join(root, 'style.css'), 'utf8'),

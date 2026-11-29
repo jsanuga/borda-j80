@@ -1,5 +1,5 @@
-import { makeExercise, exercises, referenceRig } from './scenarios.js';
-import { simulate, atTime, bound, STEP } from './simulation.js';
+import { makeExercise, exercises, referenceRig, controls } from './scenarios.js';
+import { simulate, atTime, bound } from './simulation.js';
 import { icon } from './icons.js';
 import {
   $,
@@ -14,45 +14,27 @@ import {
   taskModal,
   taskValues,
   crewModal,
-  weatherModal,
   rigModal,
-  chooseModal,
 } from './interface.js';
 import { renderLibrary, references, renderReview, drawReview, showReference } from './review.js';
 import { canonicalExercise } from './benchmark.js';
 import { createViewer } from './scene.js';
-import {
-  createNavigation,
-  canonicalNavigation,
-  applyNavigation,
-  advanceNavigation,
-  compass,
-} from './navigation.js';
-import { navigationControls, navigationReadouts } from './navigation-view.js';
+import { libraryCards, newPersonalManeuver, programmingCopy } from './library.js';
+import { createRaceView } from './race-view.js';
+import { trimShortcut, shortcutTable } from './shortcuts.js';
 
 const STORAGE = 'borda-j80-v1';
-const NAV_STORAGE = 'borda-navigation-v1';
 const portable = document.documentElement.hasAttribute('data-portable');
-let navigation = createNavigation();
-try {
-  const saved = JSON.parse(localStorage.getItem(NAV_STORAGE));
-  if (
-    saved?.state?.aero &&
-    saved.draft?.crew?.length === 5 &&
-    saved.applied?.wind &&
-    saved.before &&
-    Array.isArray(saved.history) &&
-    Number.isFinite(saved.state.t)
-  )
-    navigation = saved;
-} catch {}
-let navigationRemainder = 0;
 let db = { saved: [], attempts: [], draft: null, flow: true };
 try {
   const stored = JSON.parse(localStorage.getItem(STORAGE));
   if (stored && Array.isArray(stored.saved) && Array.isArray(stored.attempts)) db = { ...db, ...stored };
 } catch {}
-let config = db.draft?.config || makeExercise(),
+db.saved = db.saved
+  .filter((entry) => exercises[entry.config?.kind])
+  .map((entry) => ({ ...entry, config: programmingCopy(entry.config) }));
+let config =
+    db.draft?.config && exercises[db.draft.config.kind] ? programmingCopy(db.draft.config) : makeExercise(),
   saveId = db.draft?.saveId || null;
 let run;
 try {
@@ -62,10 +44,11 @@ try {
   run = simulate(config);
   saveId = null;
 }
+if (!db.saved.some((entry) => entry.id === saveId)) saveId = null;
 let t = 0,
   playing = false,
   rate = 1,
-  page = 'simulador',
+  page = 'maniobras',
   tab = 'wind',
   sail = 'Mayor',
   flow = db.flow !== false;
@@ -75,7 +58,6 @@ let viewer = null,
   refId = 'base',
   split = false,
   dirty = true,
-  hasEdits = Boolean(db.draft?.dirty),
   lastStamp = -1;
 let activeSave = null,
   refs = [],
@@ -83,6 +65,7 @@ let activeSave = null,
   noticeTimer;
 const dialog = $('dialog'),
   viewport = $('viewport');
+let raceView;
 document.querySelectorAll('[data-i]').forEach((el) => (el.innerHTML = icon(el.dataset.i)));
 
 function notify(message) {
@@ -93,7 +76,7 @@ function notify(message) {
   noticeTimer = setTimeout(() => el.classList.remove('show'), 3300);
 }
 function persist() {
-  db.draft = { config, saveId, dirty: hasEdits };
+  db.draft = { config, saveId };
   db.flow = flow;
   try {
     localStorage.setItem(STORAGE, JSON.stringify(db));
@@ -103,26 +86,8 @@ function persist() {
     return false;
   }
 }
-function saveNavigation() {
-  try {
-    localStorage.setItem(NAV_STORAGE, JSON.stringify(navigation));
-  } catch {
-    notify('El navegador no ha podido guardar la sesión de navegación.');
-  }
-}
-function panelConfig() {
-  return page === 'navegacion' ? navigation.draft : config;
-}
-function stageNavigation() {
-  navigation.pending = true;
-  playing = false;
-  playButtons();
-  currentPanel();
-  saveNavigation();
-}
 function currentPanel() {
-  renderPanel(panelConfig(), tab, sail, flow, page === 'navegacion');
-  if (page === 'navegacion') navigationControls(navigation, playing);
+  renderPanel(config, tab, sail, flow);
   lastStamp = -1;
   refreshReadouts();
 }
@@ -133,11 +98,15 @@ function playButtons() {
     b.innerHTML = icon(playing ? 'pause' : 'play', 15);
     b.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir');
   }
-  for (const b of document.querySelectorAll('[data-do="play"]'))
-    b.disabled = page !== 'navegacion' && run.errors.length > 0;
+  for (const b of document.querySelectorAll('[data-do="play"]')) b.disabled = run.errors.length > 0;
 }
 function refreshHead() {
   $('exercise-title').textContent = config.name;
+  $('editor-origin').textContent = saveId
+    ? 'Mis maniobras · cambios guardados en este equipo'
+    : 'Plantilla canónica · al editar se crea una copia en Mis maniobras';
+  $('delete-personal').hidden = !saveId;
+  if (saveId) $('delete-personal').dataset.delete = saveId;
   $('category').textContent = exercises[config.kind].category;
   $('sails').textContent = exercises[config.kind].sails;
 }
@@ -162,7 +131,17 @@ function rebuild(refit = false) {
   }
 }
 function edit() {
-  hasEdits = true;
+  if (!saveId) {
+    const entry = newPersonalManeuver(config, db.saved);
+    saveId = entry.id;
+    config = entry.config;
+    notify('Copia creada en Mis maniobras.');
+  }
+  db.saved = [
+    { id: saveId, date: Date.now(), config: programmingCopy(config) },
+    ...db.saved.filter((s) => s.id !== saveId),
+  ];
+  if (page === 'simulador' || page === 'analisis') writeRoute();
   rebuild();
 }
 function clipDuration() {
@@ -175,25 +154,18 @@ function seek(value) {
   refreshReadouts();
 }
 function refreshReadouts() {
-  const live = page === 'navegacion';
-  const state = live ? navigation.state : atTime(run, t),
-    tick = Math.round((live ? state.t : t) * 10);
+  const state = atTime(run, t),
+    tick = Math.round(t * 10);
   if (tick === lastStamp) return;
   lastStamp = tick;
   $('m-speed').textContent = num(state.speed);
   $('m-aws').textContent = num(state.aws);
   $('m-heel').textContent = num(Math.abs(state.heel)) + '°';
   $('m-side').textContent = Math.abs(state.heel) < 0.2 ? '' : state.heel > 0 ? 'Estr.' : 'Bab.';
-  $('m-course').textContent = live
-    ? num(state.heading)
-    : String(Math.round(state.heading) % 360).padStart(3, '0');
+  $('m-course').textContent = String(Math.round(state.heading) % 360).padStart(3, '0');
   if ($('air-angle')) {
     $('air-angle').textContent = num(Math.abs(state.awa), 0) + '° ' + (state.awa < 0 ? 'Bab.' : 'Estr.');
     $('air-pressure').textContent = num(0.5 * 1.225 * (state.aws * 0.514444) ** 2, 0) + ' Pa';
-  }
-  if (live) {
-    navigationReadouts(navigation);
-    return;
   }
   $('time-read').textContent = stamp(t);
   $('scrub').max = clipDuration();
@@ -212,30 +184,20 @@ function record(automatic = false) {
     return;
   }
   const fingerprint = JSON.stringify(config);
-  if (db.attempts.some((a) => JSON.stringify(a.config) === fingerprint)) {
+  if (db.attempts.some((a) => a.cardKey === selectedKey() && JSON.stringify(a.config) === fingerprint)) {
     if (!automatic) notify('Este intento ya está guardado.');
     return;
   }
-  db.attempts.unshift({ id: crypto.randomUUID(), date: Date.now(), config: structuredClone(config) });
+  db.attempts.unshift({
+    cardKey: selectedKey(),
+    id: crypto.randomUUID(),
+    date: Date.now(),
+    config: structuredClone(config),
+  });
   if (persist() && !automatic) notify('Intento guardado para comparar.');
   if (page === 'analisis') review();
 }
 function togglePlay() {
-  if (page === 'navegacion') {
-    if (dialog.open) return;
-    if (!playing) {
-      if (!$('nav-heading').reportValidity()) return;
-      applyNavigation(navigation);
-    }
-    playing = !playing;
-    navigationControls(navigation, playing);
-    playButtons();
-    dirty = true;
-    lastStamp = -1;
-    refreshReadouts();
-    saveNavigation();
-    return;
-  }
   if (dialog.open || run.errors.length) return;
   if (!playing && t >= clipDuration() - 0.03) seek(0);
   playing = !playing;
@@ -243,7 +205,10 @@ function togglePlay() {
   dirty = true;
 }
 function review() {
-  refs = references(config, db.attempts);
+  refs = references(
+    config,
+    db.attempts.filter((a) => (a.cardKey ? a.cardKey === selectedKey() : a.config?.name === config.name)),
+  );
   const selected = refs.find((r) => r.id === refId);
   refRun = selected ? simulate(selected.config) : null;
   renderReview(config, run, refs, refId, refRun);
@@ -254,39 +219,41 @@ function review() {
 function consultReference(kind) {
   playing = false;
   playButtons();
-  const reference = canonicalExercise(kind, config);
+  const reference = canonicalExercise(kind);
   showReference(reference, simulate(reference), kind === config.kind);
 }
-function gotoPage(name) {
-  if (!['maniobras', 'analisis', 'simulador', 'navegacion'].includes(name)) name = 'simulador';
-  const wasLive = page === 'navegacion';
-  const live = name === 'navegacion';
-  if (wasLive) saveNavigation();
-  page = name;
+function selectedKey() {
+  return saveId ? 'mis:' + saveId : 'base:' + config.kind;
+}
+function writeRoute(push = false) {
+  const route = ['simulador', 'analisis'].includes(page)
+    ? 'maniobras/' + encodeURIComponent(selectedKey()) + '/' + page
+    : page;
+  const hash = '#vista/' + route;
+  if (location.hash === hash) return;
+  if (push) history.pushState(null, '', hash);
+  else history.replaceState(null, '', hash);
+}
+function gotoPage(name, push = true) {
+  if (!['maniobras', 'analisis', 'simulador', 'regata'].includes(name)) name = 'maniobras';
+  if (page === 'regata') raceView?.leave();
   playing = false;
-  document.querySelectorAll('main>section').forEach((s) => (s.hidden = s.id !== (live ? 'simulador' : page)));
-  for (const id of ['navigation-heading', 'navigation-course', 'navigation-response']) $(id).hidden = !live;
-  $('maneuver-heading').hidden = live;
-  $('maneuver-timeline').hidden = live;
-  document.querySelector('[data-do="save"]').hidden = live;
-  document.querySelector('[data-do="newNavigation"]').hidden = !live;
-  if (wasLive !== live) {
-    if (live) setSplit(false);
-    currentPanel();
-    if (viewer && (live || page === 'simulador')) {
-      const state = live ? navigation.state : atTime(run, t);
-      viewer.draw(state, state.t, flow, live ? null : run.reference);
-      camera('Órbita libre');
-    }
-  }
-  if (live) navigationControls(navigation, false);
-  document.querySelectorAll('[data-page]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.page === page);
-    b.toggleAttribute('aria-current', b.dataset.page === page);
+  page = name;
+  document.querySelectorAll('main>section').forEach((s) => (s.hidden = s.id !== page));
+  document.querySelectorAll('.topbar [data-page]').forEach((b) => {
+    const active = b.dataset.page === (page === 'regata' ? 'regata' : 'maniobras');
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
   });
   if (page === 'maniobras') renderLibrary(db.saved);
+  if (page === 'simulador' && !viewer && !viewport.querySelector('.no-webgl')) initScene();
   if (page === 'analisis') review();
-  history.replaceState(null, '', '#vista/' + page);
+  if (page === 'regata') {
+    raceView ??= createRaceView(() => libraryCards(db.saved));
+    raceView.open();
+  }
+  writeRoute(push);
   window.scrollTo(0, 0);
   lastStamp = -1;
   dirty = true;
@@ -299,22 +266,29 @@ function saveAs(name) {
   const entry = { id: nextId, date: Date.now(), config: structuredClone(config) };
   db.saved = [entry, ...db.saved.filter((s) => s.id !== nextId)];
   saveId = nextId;
-  hasEdits = false;
+  writeRoute();
   refreshHead();
   return persist();
 }
-function loadConfig(next, id = null) {
-  if (hasEdits) {
-    const draftId = 'draft-' + (saveId || config.kind).replace(/^draft-/, '');
-    const snapshot = { id: draftId, date: Date.now(), draft: true, config: structuredClone(config) };
-    db.saved = [snapshot, ...db.saved.filter((s) => s.id !== draftId)];
-  }
-  saveId = id;
-  config = structuredClone(next);
-  hasEdits = false;
+function openCard(card, view, push = true) {
+  saveId = card.id || null;
+  config = programmingCopy(card.config);
   tab = 'wind';
   rebuild(true);
-  gotoPage('simulador');
+  gotoPage(view, push);
+}
+function followRoute() {
+  const [section, key, view] = location.hash.replace(/^#(?:vista\/)?/, '').split('/');
+  if (section === 'maniobras' && key && ['simulador', 'analisis'].includes(view)) {
+    const card = libraryCards(db.saved).find((c) => encodeURIComponent(c.key) === key);
+    if (card) {
+      openCard(card, view, false);
+      return;
+    }
+    gotoPage('maniobras', false);
+    return;
+  }
+  gotoPage(section, false);
 }
 function camera(name) {
   if (viewer) {
@@ -388,27 +362,36 @@ function openEditor(id) {
   taskModal(config, task || fresh, !task);
 }
 function help() {
-  if (page === 'navegacion') {
+  if (page === 'regata') {
+    raceView.pause();
     modal(
-      'Navegación continua',
-      '<div class="dialog-body"><p>Elige un rumbo de compás o un rumbo de vela en la amura que quieras. Ajusta el viento, las velas y el reparto de pesos y pulsa <strong>Reproducir</strong>.</p><p>Al editar se pausa el barco. La siguiente reproducción aplica los cambios desde ese instante. El timón corrige hacia el rumbo elegido y las velas y los tripulantes tardan un tiempo en llegar a su objetivo.</p><p>La tabla compara el estado previo al último ajuste con las lecturas actuales. La gráfica conserva los últimos 60 segundos. Para probar otro punto de partida en equilibrio, elige <strong>Nueva navegación</strong>.</p></div>',
-      '<button class="btn dark" data-do="close">Entendido</button>',
+      'Cómo regatear',
+      '<div class="dialog-body"><p>Busca posición durante el minuto de presalida. Cruza entre los extremos de la línea hacia el norte después de la señal. Una aproximación prematura te hace perder arrancada.</p><p>Deja las boyas por babor en este orden: barlovento, sotavento y barlovento. Acaba la segunda popa cruzando la línea hacia el sur. La carta indica la distancia y la demora al siguiente objetivo.</p><p>En Gobierno puedes elegir una maniobra de tu biblioteca. El barco adapta los rumbos al viento y ejecuta las órdenes. También puedes gobernar con las flechas o introducir un rumbo. Ajusta las velas mientras navegas y usa el selector de ritmo para acelerar el reloj. Al llegar verás tus parciales y la referencia de polar bajo el mismo viento.</p></div>',
+      '<button class="btn" data-do="shortcuts">Atajos de trimado</button><button class="btn dark" data-do="close">Entendido</button>',
     );
     return;
   }
   modal(
     'Cómo entrenar',
-    '<div class="dialog-body"><p><strong>1. Prepara el ejercicio.</strong> Ajusta el viento, el trimado inicial y el peso de cada puesto.</p><p><strong>2. Programa la tripulación.</strong> Pulsa una tarea para editarla. Arrástrala horizontalmente para cambiar su retraso. Las tareas enlazadas se desplazan con ella.</p><p><strong>3. Observa y compara.</strong> Usa Espacio para reproducir o pausar. Arrastra el barco para orbitar y usa la rueda para acercarte. En Análisis puedes superponer dos intentos con las mismas condiciones iniciales.</p><p><strong>Uso sin conexión.</strong> ' +
-    (portable
-      ? 'Guarda la copia portátil en tu equipo y ábrela con el mismo navegador para retomar tus ejercicios.'
-      : 'Abre la aplicación una vez hasta que aparezca «Disponible sin conexión». Puedes instalar Borda desde el menú de Chrome o Edge.') +
-    '</p><p>Velocidad de referencia según el certificado ORC One Design 2022. Forma de las velas, flujo y evolución de las maniobras son aproximaciones dinámicas.</p><p><a href="https://data.orc.org/public/od/2022/j80.od.html?nav=1" target="_blank" rel="noreferrer">Polar ORC del J/80</a> · <a href="https://www.northsails.com/en-es/blogs/north-sails-blog/j80-tuning-guide" target="_blank" rel="noreferrer">Guía de North Sails</a></p></div>',
+    '<div class="dialog-body"><p><strong>1. Prepara el ejercicio.</strong> Abre una tarjeta de Maniobras y ajusta las velas y la tripulación con el viento común de programación.</p><p><strong>2. Programa la tripulación.</strong> Pulsa una tarea para editarla. Arrástrala horizontalmente para cambiar su retraso. Las tareas enlazadas se desplazan con ella.</p><p><strong>3. Observa y compara.</strong> Usa Espacio para reproducir o pausar. Arrastra el barco para orbitar y usa la rueda para acercarte. En Análisis puedes superponer dos intentos de la misma tarjeta con el mismo viento.</p><p><strong>Uso sin conexión.</strong> ' +
+      (portable
+        ? 'Guarda la copia portátil en tu equipo y ábrela con el mismo navegador para retomar tus ejercicios.'
+        : 'Abre la aplicación una vez hasta que aparezca «Disponible sin conexión». Puedes instalar Borda desde el menú de Chrome o Edge.') +
+      '</p><p>Velocidad de referencia según el certificado ORC One Design 2022. Forma de las velas, flujo y evolución de las maniobras son aproximaciones dinámicas.</p><p><a href="https://data.orc.org/public/od/2022/j80.od.html?nav=1" target="_blank" rel="noreferrer">Polar ORC del J/80</a> · <a href="https://www.northsails.com/en-es/blogs/north-sails-blog/j80-tuning-guide" target="_blank" rel="noreferrer">Guía de North Sails</a></p></div>',
     (installEvent ? '<button class="btn" data-do="install">Instalar Borda</button>' : '') +
       '<button class="btn dark" data-do="close">Entendido</button>',
   );
 }
 
 const actions = {
+  shortcuts: () => {
+    if (page === 'regata') raceView.pause();
+    modal(
+      'Atajos de trimado',
+      shortcutTable(),
+      '<button class="btn dark" data-do="close">Entendido</button>',
+    );
+  },
   play: togglePlay,
   rewind: () => {
     playing = false;
@@ -416,22 +399,7 @@ const actions = {
     seek(0);
   },
   help,
-  newNavigation: () => {
-    modal(
-      'Nueva navegación',
-      '<div class="dialog-body"><p>La próxima vez que pulses Reproducir, el barco partirá estabilizado en el rumbo y las condiciones que hayas preparado. El reloj y la gráfica volverán al inicio.</p></div>',
-      '<button class="btn" data-do="close">Cancelar</button><button class="btn dark" data-do="startNavigation">Preparar salida</button>',
-    );
-  },
-  startNavigation: () => {
-    dialog.close();
-    navigation.restartOnPlay = true;
-    navigation.pending = true;
-    navigationRemainder = 0;
-    stageNavigation();
-  },
   close: () => dialog.close(),
-  choose: () => chooseModal(config.kind),
   newTask: () => openEditor(),
   flow: () => {
     flow = !flow;
@@ -439,11 +407,10 @@ const actions = {
     dirty = true;
     persist();
   },
-  weather: () => weatherModal(panelConfig(), page === 'navegacion' ? null : run),
-  rig: () => rigModal(panelConfig(), page === 'navegacion'),
+  rig: () => rigModal(config),
   rigPreset: () => {
     const f = $('rig-form');
-    for (const [k, v] of Object.entries(referenceRig(panelConfig().wind.speed))) f.elements[k].value = v;
+    for (const [k, v] of Object.entries(referenceRig(config.wind.speed))) f.elements[k].value = v;
   },
   save: () =>
     formModal(
@@ -471,24 +438,10 @@ const actions = {
   },
   resetCamera: () => camera('Órbita libre'),
   resetSettings: () => {
-    if (page === 'navegacion') {
-      navigation.draft = canonicalNavigation(navigation);
-      navigation.schedulePulse = true;
-      stageNavigation();
-      const { wind, trim } = navigation.draft;
-      notify(
-        'Referencia preparada · ' +
-          wind.speed +
-          ' kn · mayor y ' +
-          (trim.hoist ? 'spi' : 'foque') +
-          '. Pulsa Reproducir.',
-      );
-      return;
-    }
     const { wind, trim, rig, crew } = canonicalExercise(config.kind);
     Object.assign(config, { wind, trim, rig, crew });
     edit();
-    notify('Viento, velas y tripulación restablecidos.');
+    notify('Velas, aparejo y tripulación restablecidos.');
   },
   expand: async () => {
     const v = $('viewer');
@@ -505,7 +458,13 @@ const actions = {
   benchmark: () => consultReference(config.kind),
   resetExercise: () => {
     dialog.close();
-    loadConfig(canonicalExercise(config.kind));
+    if (saveId) {
+      const name = config.name;
+      config = canonicalExercise(config.kind);
+      config.name = name;
+      edit();
+    } else rebuild(true);
+    gotoPage('simulador');
     notify('Maniobra canónica lista para reproducir.');
   },
   compareCanonical: () => {
@@ -541,7 +500,6 @@ document.addEventListener('click', (e) => {
     if (!['flow', 'play', 'zoomIn', 'zoomOut', 'expand', 'resetCamera', 'rewind'].includes(d.do)) {
       playing = false;
       playButtons();
-      if (page === 'navegacion') navigationControls(navigation, false);
     }
     actions[d.do]?.();
     return;
@@ -555,13 +513,22 @@ document.addEventListener('click', (e) => {
     currentPanel();
     return;
   }
-  if (d.kind) {
+  if (d.card) {
+    const key = d.key || b.closest('[data-library-key]')?.dataset.libraryKey;
+    const card = libraryCards(db.saved).find((c) => c.key === key);
+    if (!card) return;
     if (dialog.open) dialog.close();
-    loadConfig(makeExercise(d.kind));
-    return;
-  }
-  if (d.refKind) {
-    consultReference(d.refKind);
+    if (d.card === 'solution') showReference(card.config, simulate(card.config), false, card);
+    else if (d.card === 'copy') {
+      const entry = newPersonalManeuver(card.config, db.saved);
+      db.saved.unshift(entry);
+      persist();
+      renderLibrary(db.saved);
+      const copy = document.querySelector('[data-library-key="mis:' + entry.id + '"]');
+      copy.querySelector('[data-card="simulador"]').focus({ preventScroll: true });
+      copy.scrollIntoView({ block: 'nearest' });
+      notify('Creada «' + entry.config.name + '».');
+    } else openCard(card, d.card);
     return;
   }
   if (d.camera) {
@@ -579,18 +546,12 @@ document.addEventListener('click', (e) => {
   if (d.crew != null) {
     playing = false;
     playButtons();
-    if (page === 'navegacion') navigationControls(navigation, false);
-    crewModal(panelConfig().crew[Number(d.crew)], Number(d.crew), page === 'navegacion');
+    crewModal(config.crew[Number(d.crew)], Number(d.crew));
     return;
   }
   if (d.jump != null) {
     gotoPage('simulador');
     seek(d.jump);
-    return;
-  }
-  if (d.open) {
-    const s = db.saved.find((item) => item.id === d.open);
-    if (s) loadConfig(s.config, s.id);
     return;
   }
   if (d.delete) {
@@ -606,10 +567,14 @@ document.addEventListener('click', (e) => {
   }
   if (d.confirmDelete) {
     db.saved = db.saved.filter((s) => s.id !== activeSave);
-    if (saveId === activeSave) saveId = null;
+    if (saveId === activeSave) {
+      saveId = null;
+      config = makeExercise(config.kind);
+      rebuild();
+    }
     persist();
     dialog.close();
-    renderLibrary(db.saved);
+    gotoPage('maniobras');
     return;
   }
   if (d.remove) {
@@ -654,17 +619,10 @@ document.addEventListener('submit', (e) => {
     if (ok) notify('Maniobra guardada en este equipo.');
     return;
   }
-  if (formId === 'weather-form') {
-    delete data.atTask;
-    Object.assign(
-      panelConfig().wind,
-      Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)])),
-    );
-    if (page === 'navegacion') navigation.schedulePulse = true;
-  } else if (formId === 'rig-form')
-    panelConfig().rig = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)]));
+  if (formId === 'rig-form')
+    config.rig = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)]));
   else if (formId === 'crew-form')
-    panelConfig().crew[Number(data.index)] = {
+    config.crew[Number(data.index)] = {
       role: data.role.trim() || 'Tripulante',
       mass: Number(data.mass),
       pos: Number(data.pos),
@@ -675,20 +633,11 @@ document.addEventListener('submit', (e) => {
     else config.tasks = config.tasks.map((a) => (a.id === task.id ? task : a));
   } else return;
   dialog.close();
-  if (page === 'navegacion') {
-    stageNavigation();
-    return;
-  }
   edit();
   if (run.errors.length) notify('Revisa los conflictos indicados sobre la línea de tiempo.');
 });
 document.addEventListener('input', (e) => {
   const el = e.target;
-  if (page === 'navegacion' && (el.dataset.scope || el.id === 'nav-heading')) {
-    playing = false;
-    playButtons();
-    $('nav-status').textContent = 'Ajustes pendientes de reproducir';
-  }
   if (el.id === 'scrub' || el.id === 'analysis-scrub') {
     playing = false;
     playButtons();
@@ -703,37 +652,14 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (page === 'navegacion' && el.id === 'nav-heading') {
-    if (!el.checkValidity()) {
-      el.reportValidity();
-      return;
-    }
-    navigation.draft.heading = Number(el.value);
-    stageNavigation();
-  } else if (page === 'navegacion' && el.id === 'nav-point') {
-    if (el.value === '') {
-      $('nav-heading').focus();
-      return;
-    }
-    navigation.draft.heading = compass(navigation.draft.wind.dir - Number(el.value));
-    stageNavigation();
-  } else if (el.id === 'nav-series') {
-    navigationReadouts(navigation);
-  } else if (page === 'navegacion' && el.dataset.scope) {
-    if (el.dataset.scope === 'crewPos') navigation.draft.crew[Number(el.dataset.key)].pos = Number(el.value);
-    else navigation.draft[el.dataset.scope][el.dataset.key] = Number(el.value);
-    stageNavigation();
-    $(el.id)?.focus({ preventScroll: true });
-  } else if (el.dataset.scope) {
+  if (el.dataset.scope) {
     config[el.dataset.scope][el.dataset.key] = Number(el.value);
     edit();
   } else if (el.id === 'sail-group') {
     sail = el.value;
     currentPanel();
   } else if (el.id === 'rate') rate = Number(el.value);
-  else if (el.name === 'atTask' && el.value) {
-    el.form.elements.at.value = run.spans[el.value].start;
-  } else if (el.id === 'reference') {
+  else if (el.id === 'reference') {
     refId = el.value;
     setSplit(false);
     review();
@@ -790,6 +716,44 @@ $('tracks').addEventListener('pointercancel', () => {
   drag = null;
 });
 document.addEventListener('keydown', (e) => {
+  if (
+    dialog.open ||
+    e.defaultPrevented ||
+    e.altKey ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.isComposing ||
+    e.target.closest(
+      'textarea,select,[contenteditable="true"],input:not([type="range"]):not([type="checkbox"])',
+    )
+  )
+    return;
+  if (['regata', 'simulador'].includes(page)) {
+    const command = trimShortcut(e);
+    if (command) {
+      e.preventDefault();
+      const { key, delta } = command;
+      if (page === 'regata') raceView.trim(key, delta);
+      else {
+        const target = config.trim;
+        target[key] = bound(target[key] + delta, 0, 100);
+        edit();
+        notify(controls[key][0] + ' · ' + target[key] + ' %');
+      }
+      return;
+    }
+  }
+  if (page === 'regata') {
+    if (e.key.startsWith('Arrow') && e.target.matches('input')) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      raceView.steer(e.key === 'ArrowLeft' ? -5 : 5);
+    } else if (e.code === 'Space' && !e.repeat && !e.target.closest('button,input,a')) {
+      e.preventDefault();
+      raceView.play();
+    }
+    return;
+  }
   if (dialog.open || /INPUT|SELECT|TEXTAREA|BUTTON|A/.test(e.target.tagName)) return;
   if (e.code === 'Space' && page !== 'maniobras') {
     e.preventDefault();
@@ -804,23 +768,17 @@ dialog.addEventListener('click', (e) => {
       dialog.close();
   }
 });
-const pageFromHash = () => location.hash.replace(/^#(?:vista\/)?/, '');
-window.addEventListener('hashchange', () => gotoPage(pageFromHash()));
+window.addEventListener('hashchange', followRoute);
 window.addEventListener('resize', () => {
   dirty = true;
+  if (page === 'regata') raceView.resize();
   if (page === 'analisis') drawReview(run, refRun, t);
-  if (page === 'navegacion') navigationReadouts(navigation);
 });
 window.addEventListener('pagehide', () => {
-  if (page === 'navegacion') saveNavigation();
+  if (page === 'regata') raceView.pause();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && page === 'navegacion') {
-    playing = false;
-    playButtons();
-    navigationControls(navigation, false);
-    saveNavigation();
-  }
+  if (document.hidden && page === 'regata') raceView.pause();
 });
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -842,23 +800,22 @@ if (portable) {
 refreshHead();
 currentPanel();
 renderTimeline(config, run);
-initScene();
-gotoPage(pageFromHash());
+if (db.draft?.dirty) {
+  const legacy = newPersonalManeuver(config, db.saved);
+  db.saved.unshift(legacy);
+  saveId = legacy.id;
+  config = legacy.config;
+  persist();
+  refreshHead();
+}
+followRoute();
 let previous = performance.now(),
   lastDraw = 0;
 function tick(now) {
   const delta = Math.min((now - previous) / 1000, 0.25);
   previous = now;
-  const live = page === 'navegacion';
-  if (playing && live) {
-    navigationRemainder += delta;
-    while (navigationRemainder >= STEP) {
-      advanceNavigation(navigation);
-      navigationRemainder -= STEP;
-      dirty = true;
-    }
-    refreshReadouts();
-  } else if (playing) {
+  if (page === 'regata' && !document.hidden) raceView.tick(delta, now);
+  if (playing) {
     t = Math.min(clipDuration(), t + delta * rate);
     if (t >= clipDuration()) {
       playing = false;
@@ -868,11 +825,11 @@ function tick(now) {
     refreshReadouts();
     dirty = true;
   }
-  if (dirty && !document.hidden && (page === 'simulador' || live) && viewer && now - lastDraw >= 28) {
+  if (dirty && !document.hidden && page === 'simulador' && viewer && now - lastDraw >= 28) {
     lastDraw = now;
-    const state = live ? navigation.state : atTime(run, t);
-    dirty = viewer.draw(state, live ? state.t : t, flow, live ? null : run.reference);
-    if (!live && split && refViewer && refRun) {
+    const state = atTime(run, t);
+    dirty = viewer.draw(state, t, flow, run.reference);
+    if (split && refViewer && refRun) {
       refViewer.matchCamera(viewer);
       refViewer.draw(atTime(refRun, t), t, flow, refRun.reference);
     }

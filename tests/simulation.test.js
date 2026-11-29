@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeExercise, exercises } from '../src/scenarios.js';
+import { makeExercise } from '../src/scenarios.js';
 import { simulate, atTime, comparisonKey } from '../src/simulation.js';
 
 test('las cuatro plantillas completan todas las órdenes y responden al timón y a las velas', () => {
-  for (const kind of Object.keys(exercises)) {
+  for (const kind of ['tack', 'gybe', 'hoist', 'drop']) {
     const config = makeExercise(kind),
       r = simulate(config),
       end = r.frames.at(-1);
@@ -55,12 +55,14 @@ test('detecta ciclos y conflictos de puesto o de control', () => {
   d.tasks.push({ ...d.tasks[0], id: 'conflict' });
   assert.ok(simulate(d).errors.some((e) => e.includes('solapan')));
 });
-test('la comparación exige misma masa, viento, trimado y aparejo iniciales', () => {
+test('el análisis compara ajustes de la misma maniobra bajo el mismo viento', () => {
   const c = makeExercise(),
     next = structuredClone(c);
   next.tasks[0].value += 5;
   assert.equal(comparisonKey(c), comparisonKey(next));
   next.rig.lower += 2;
+  assert.equal(comparisonKey(c), comparisonKey(next));
+  next.wind.speed += 1;
   assert.notEqual(comparisonKey(c), comparisonKey(next));
 });
 test('en calma sin gradiente el timón no genera velocidad ni giro', () => {

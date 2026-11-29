@@ -8,28 +8,32 @@ En la carpeta del proyecto, ejecuta `npm start` y abre [Borda en el navegador](h
 
 Para instalarla en el portátil del club, abre esa misma dirección en Chrome o Edge. Espera al indicador **Disponible sin conexión** e instala Borda desde el menú del navegador. Conserva el mismo perfil y dirección al volver a abrirla. El servicio de caché conserva todos los módulos, iconos y recursos del visor. Las maniobras, el borrador y los intentos se guardan en ese perfil.
 
-## Compartir la versión 1
+## Compartir la versión 2
 
-En la carpeta `compartir`, **Borda-J80-v1.html** contiene el simulador completo y se abre directamente en un navegador con WebGL 2. **Borda-J80-v1.exe** abre esa misma copia con el navegador predeterminado de Windows. Cada persona guarda sus ejercicios en su propio navegador. Para regenerar los archivos, ejecuta `npm run share`. En Windows se generan ambos formatos y en otros sistemas se genera el HTML.
+En la carpeta `compartir`, **Borda-J80-v2.html** contiene el simulador completo y se abre directamente en un navegador con WebGL 2. **Borda-J80-v2.exe** abre esa misma copia con el navegador predeterminado de Windows. Cada persona guarda sus ejercicios en su propio navegador. Para regenerar los archivos, ejecuta `npm run share`. En Windows se generan ambos formatos y en otros sistemas se genera el HTML.
 
 Para ofrecer la copia portátil mediante GitHub Pages, sube el HTML con el nombre `index.html` a la raíz de un repositorio público. En **Settings → Pages**, elige **Deploy from a branch**, selecciona `main` y `/(root)` y guarda. GitHub mostrará la dirección pública. Para distribuir la versión web instalable, puedes subir el contenido de `dist` a esa misma raíz después de ejecutar `npm run build`. [Publicar desde una rama en GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Primer ejercicio
 
-En **Navegación continua** puedes partir de cualquier rumbo de compás o elegir ceñida, través, largo, aleta o popa respecto al viento real. Prepara el viento, el trimado de cada vela y la posición de los cinco tripulantes. **Reproducir** aplica los cambios. Al editar de nuevo se pausa el reloj y el siguiente ajuste se ejecuta desde la posición, velocidad y escora alcanzadas.
+En **Regata**, pulsa **Iniciar presalida** para abrir el minuto de preparación. Busca posición al sur de la línea y crúzala hacia el norte después de la señal. La boya de barlovento está a 1.852 m del centro de la línea. Deja por babor las boyas de barlovento, sotavento y barlovento, en ese orden. Termina la segunda popa cruzando entre los extremos de la línea hacia el sur. La carta permite alternar entre proximidad y recorrido. El reloj admite 1×, 5×, 15× y 30×.
 
-El timón corrige hacia el rumbo de compás seleccionado. Si cambia la dirección del viento, cambia el ángulo que recibe el barco. Al pasar el viento de una amura a otra, el modo continuo cambia la escota de trabajo del foque. **Respuesta al ajuste** conserva las lecturas previas y muestra los cambios de velocidad, viento aparente, escora y rumbo, con una gráfica del último minuto. **Nueva navegación** prepara una salida en equilibrio en las condiciones elegidas para la próxima reproducción.
+Las flechas izquierda y derecha ajustan el rumbo objetivo en pasos de 5°. **Cambiar de amura** refleja el rumbo objetivo respecto al viento. **M**, **F** y **S** cazan las escotas de mayor, foque y spi. Con **Mayús** las largan. **Atajos** abre la tabla completa de los 15 controles. En regata cada pulsación modifica la consigna en cinco puntos mientras el barco sigue navegando.
 
-Desde **Viento**, **Velas** o **Tripulación**, pulsa **Restablecer viento, velas y tripulación** y después **Reproducir**. La referencia usa el ángulo de viento real y la amura del instante en que pulsas el botón, al grado más próximo. Si has preparado otro rumbo o dirección de viento, usa esa selección. Recupera 12 kn de viento estable con esa orientación, el aparejo y los cinco puestos con sus pesos y posiciones de referencia. Por ejemplo, un largo de 120° lleva mayor y spi, y al cambiar de amura se invierte el reparto de peso. Los ángulos intermedios tienen su propio ajuste por interpolación. Las marcas y el cambio a spi a partir de 110° son referencias de entrenamiento del simulador.
+Cada salida sortea un viento que evoluciona suavemente durante todo el recorrido, entre 7,5 y 16,5 kn y hasta 16° a cada lado del norte. **Nueva regata → Mismo viento** repite la secuencia completa. En meta se comparan los tiempos desde la señal en la salida, las tres boyas y la llegada. El J/80 de referencia sale de tu posición y usa el mismo viento, controles, inercia y reglas. Navega dos alternativas con distintos márgenes de rodeo y muestra el recorrido válido más rápido. La carta superpone las dos estelas. La columna **Ideal de polar** estima el mejor tiempo teórico desde la misma posición, con maniobras instantáneas y boyas puntuales, en pasos de un segundo.
 
-### Maniobras programadas
+### Biblioteca de maniobras
 
-1. Abre **Virada por avante** y pulsa **Reproducir**. Usa la rueda para acercarte y arrastra el visor para orbitar. Puedes pausar y recorrer la maniobra con el cursor de tiempo.
-2. Selecciona **Cambiar de banda** en la fila de proa. Aumenta un segundo el retraso respecto a la orden del patrón. También puedes arrastrar horizontalmente la tarea.
-3. Pulsa **Solución canónica** junto a la línea de tiempo. La ficha muestra la secuencia de referencia del simulador, con el responsable, la consigna, las dependencias y los tiempos de cada orden. **Comparar con mi intento** abre las métricas y las curvas bajo las mismas condiciones iniciales. En **Comparar órdenes de la tripulación** puedes ver el segundo de retraso. **Comparar en 3D** reproduce ambos barcos con un reloj y una cámara comunes.
-4. **Guardar** conserva una maniobra editable. **Guardar intento** conserva una configuración para reproducir ese resultado. Los intentos completados durante la reproducción también quedan registrados.
+En **Maniobras** hay cuatro secuencias canónicas y doce rumbos de partida. Ceñida, descuartelar, través, largo y aleta están disponibles por las dos amuras, además de popa y proa al viento. Todas las tarjetas se programan a 12 kn del 325°, con el mismo perfil vertical. Las maniobras guardadas en versiones anteriores adoptan ese viento al abrir la biblioteca.
 
-En **Configuración**, pulsa **Restablecer viento, velas y tripulación** para recuperar el viento, el trimado, el aparejo y los cinco puestos iniciales de la maniobra. Se conserva la secuencia de órdenes que hayas programado. Para recuperar también la secuencia original, abre **Solución canónica → Restablecer maniobra completa**.
+- **Consultar solución** muestra el trimado, la distribución de pesos y la secuencia de la tarjeta.
+- **Simulador** abre el barco y la línea de tiempo. La primera edición de una plantilla crea una copia en **Mis maniobras**. Los ajustes posteriores se guardan en esa copia. **Guardar** permite darle nombre.
+- **Análisis** compara la maniobra con su plantilla canónica y con los intentos compatibles guardados en su tarjeta. Puedes sincronizar los barcos en 3D y volver al simulador desde cualquier evento.
+- **Nueva maniobra basada en esta** crea inmediatamente una tarjeta en **Mis maniobras**. Puedes usar otra copia personal como punto de partida.
+
+En **Regata → Gobierno → Maniobra** elige una tarjeta. El barco busca el rumbo de entrada respecto al viento de regata y ejecuta las órdenes de timón, velas y tripulación. Un rumbo sin órdenes se mantiene directamente. Al acabar la secuencia el barco mantiene el ángulo de salida frente a los roles. Si la regata está en pausa, reanuda el reloj para ver el movimiento. En **Trimado y pesos**, puedes tomar el control de cualquier ajuste durante el programa. Un cambio manual de rumbo o **Pasar a manual** devuelve el gobierno al patrón.
+
+En el simulador, **Restablecer velas y tripulación** recupera el aparejo, las velas y los cinco puestos de la plantilla. Para recuperar también las órdenes originales, abre **Solución canónica → Restablecer maniobra completa**.
 
 Cada tarea indica responsable, control y referencia de comienzo. Los movimientos de banda van de −100 % (babor) a +100 % (estribor). Las órdenes de cabo admiten centímetros o marcas de recorrido. Las escotas también admiten una señal que pone fin al ajuste. Las tareas dependientes siguen el comienzo o el final efectivo de su referencia. La línea de tiempo señala órdenes incompatibles y ciclos.
 
@@ -58,4 +62,3 @@ Para el balance, el motor combina la presión dinámica, el área desplegada y e
 - `npm test` comprueba polares, maniobras, dependencias entre acciones, escora y repetibilidad.
 - `npm run build` genera la aplicación instalable con sus dependencias en `dist`. El identificador de caché se calcula a partir del contenido compilado.
 - `npm start` vuelve a compilar y arranca el servidor local. Para probar cambios con el servidor abierto, ejecuta `npm run build` y vuelve a cargar el navegador cuando se active la nueva versión del servicio de caché.
-

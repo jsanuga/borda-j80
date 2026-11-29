@@ -1,3 +1,5 @@
+import { compass, trimForCourse } from './course.js';
+
 export const crewRoles = ['Patrón', 'Mayor', 'Trimmer', 'Piano', 'Proa'];
 export const crewColors = ['#3674a7', '#a6712f', '#388379', '#8766a4', '#a45a56'];
 export const controls = {
@@ -65,6 +67,39 @@ export const exercises = {
   },
 };
 export const defaultWind = { speed: 12, dir: 325, gust: 0, shift: 0, at: 12, length: 8, shear: 2, veer: 4 };
+const pointsOfSail = [
+  [45, 'Ceñida'],
+  [65, 'Descuartelar'],
+  [90, 'Través'],
+  [120, 'Largo'],
+  [150, 'Aleta'],
+];
+const courses = [
+  ...['estribor', 'babor'].flatMap((side, i) =>
+    pointsOfSail.map(([angle, name]) => [i ? -angle : angle, name + ' · ' + side]),
+  ),
+  [180, 'Popa'],
+  [0, 'Proa al viento'],
+];
+for (const [twa, name] of courses) {
+  exercises['rumbo-' + twa] = {
+    name,
+    twa,
+    course: true,
+    category: 'Rumbo de partida',
+    duration: 30,
+    sails: Math.abs(twa) >= 110 ? 'Mayor y spi' : 'Mayor y foque',
+    goal: 'Partir a ' + Math.abs(twa) + '° del viento real.',
+    briefing:
+      'Rumbo de partida con el trimado y la distribución de pesos de referencia. Puedes añadir una secuencia de órdenes en una copia.',
+  };
+}
+export function canonicalCourse(windDir, twa) {
+  const { wind, rig, trim, crew } = makeExercise('tack');
+  wind.dir = windDir;
+  trimForCourse(trim, crew, twa);
+  return { heading: compass(windDir - twa), wind, rig, trim, crew };
+}
 // North Sails J/80 tuning matrix. Readings are on the Loos Model B scale.
 export function referenceRig(wind) {
   const band = wind <= 5 ? 0 : wind <= 10 ? 1 : wind <= 15 ? 2 : wind <= 20 ? 3 : 4;
@@ -128,7 +163,7 @@ export function makeExercise(kind = 'tack') {
     add('catch', 2, 'spi', 'Cargar escota', 57, 3, 'fly', 'end', 0.1);
     add('roll', 4, 'jibHoist', 'Enrollar foque', 0, 3, 'fly', 'end', 0);
     add('weight', 0, 'move', 'Centrar peso', 20, 2, 'turn', 'end', 0);
-  } else {
+  } else if (kind === 'drop') {
     add('jib', 2, 'jibHoist', 'Desplegar foque', 100, 3, '', 'start', 1);
     add('turn', 0, 'helm', 'Orzar en la boya', 92, 8, 'jib', 'end', 2);
     add('ease', 3, 'spi', 'Descargar spi', 10, 2, 'jib', 'end', 0);
@@ -138,7 +173,7 @@ export function makeExercise(kind = 'tack') {
     add('main', 1, 'main', 'Cazar mayor', 88, 4, 'turn', 'start', 2);
     add('weight', 4, 'move', 'Subir a la banda', 90, 2.4, 'lower', 'end', 0.3);
   }
-  return {
+  const config = {
     version: 1,
     kind,
     name: exercises[kind].name,
@@ -152,6 +187,8 @@ export function makeExercise(kind = 'tack') {
     })),
     tasks,
   };
+  if (exercises[kind].course) trimForCourse(trim, config.crew, exercises[kind].twa);
+  return config;
 }
 
 export function describeAction(task) {
