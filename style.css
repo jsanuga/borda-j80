@@ -872,8 +872,7 @@ dialog:has(.benchmark-sheet) #dialog-content {
 .race-status,
 .race-grid {
   display: grid;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--race-gap);
 }
 .race-status {
   grid-template-columns: 1fr 2fr 1.5fr 1fr auto;
@@ -894,7 +893,10 @@ dialog:has(.benchmark-sheet) #dialog-content {
   font-size: 24px;
 }
 .race-grid {
+  flex: 1 1 0;
+  min-height: 0;
   grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "viewer chart" "viewer trim";
 }
 .race-grid > .viewer { grid-area: viewer; }
@@ -911,8 +913,9 @@ dialog:has(.benchmark-sheet) #dialog-content {
   margin: 0 0 12px;
 }
 .race-map-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  min-height: 0;
 }
 .race-map-card .row-between {
   margin-bottom: 10px;
@@ -925,7 +928,9 @@ dialog:has(.benchmark-sheet) #dialog-content {
 #race-map {
   display: block;
   width: 100%;
-  height: clamp(230px, 30vh, 380px);
+  height: 100%;
+  min-height: 0;
+  contain: size;
   border-radius: 7px;
 }
 #race-distance {
@@ -939,7 +944,7 @@ dialog:has(.benchmark-sheet) #dialog-content {
   margin: 0.35em 0;
   color: var(--muted);
 }
-.race-government { margin-bottom: 16px; }
+.race-government { flex: none; }
 .government-heading { margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
 #regata .government-heading h2 { margin: 0; }
 .government-groups {
@@ -1056,28 +1061,6 @@ kbd {
 }
 .race-results .data-table {
   margin: 15px 0;
-}
-.race-table-scroll {
-  overflow-x: auto;
-}
-@media (max-width: 850px) {
-  .race-status {
-    grid-template-columns: 1fr 1.5fr;
-  }
-  .government-groups { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .government-groups section + section { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-}
-@media (max-width: 700px) {
-  .race-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "viewer" "chart" "trim"; }
-  .race-viewport {
-    min-height: 280px;
-  }
-  .race-status {
-    gap: 12px;
-  }
-  #race-map {
-    height: 240px;
-  }
 }
 .reset-settings .btn {
   max-width: 100%;
@@ -1638,4 +1621,144 @@ dialog::backdrop {
   .course-options { gap: 3px; }
   .course-row .helm-choice { flex-direction: column; padding: 4px 1px; font-size: 11.5px; overflow-wrap: anywhere; }
   .race-government { padding: 13px 11px; }
+}
+
+/* The cockpit takes the space left by the real navigation bar, including
+   when browser chrome or a change of orientation resizes the viewport. */
+body.race-mode {
+  --race-gap: clamp(4px, .8dvh, 10px);
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.race-mode main {
+  margin: 0 auto;
+  width: 100%;
+  min-height: 0;
+  padding: 0 clamp(6px, 1.5vw, 26px) var(--race-gap);
+}
+.race-mode .topbar { height: clamp(38px, 6dvh, 56px); }
+#regata:not([hidden]) { display: flex; flex-direction: column; gap: var(--race-gap); height: 100%; min-height: 0; }
+#regata .exercise-head { padding: var(--race-gap) 0 0; align-items: center; }
+#regata h1 { font-size: clamp(19px, 2.7dvh, 30px); }
+#regata .subline { margin-top: 2px; font-size: 12px; }
+#regata .race-status { padding: 5px 12px; grid-template-columns: 1fr 1.5fr 1fr 1.5fr auto; }
+#regata .race-status small { margin-bottom: 1px; }
+#race-clock { font-size: clamp(17px, 2.6dvh, 24px); }
+.race-grid > .viewer, #regata .race-viewport { min-height: 0; }
+#regata .telemetry { padding: 5px 0; flex: none; }
+#regata .telemetry strong { font-size: clamp(17px, 2.7dvh, 24px); }
+.race-map-card, .race-trim-card, .race-government { padding: clamp(6px, 1dvh, 12px) clamp(8px, 1vw, 17px); }
+#regata h2 { font-size: clamp(15px, 2.1dvh, 19px); margin: 0; }
+.race-map-card .row-between, .government-heading { margin-bottom: 5px; }
+#race-distance { margin-top: 4px; }
+#race-instruction { font-size: 13px; margin: 2px 0 0; }
+.race-trim-card .row-between { gap: 6px; }
+#regata .race-trim-card h2 { margin-right: auto; }
+#regata select, #race-heading { padding: 4px 6px; min-height: 26px; }
+#regata select { padding-right: 23px; }
+#race-adjustments { margin-top: 5px; gap: 3px 14px; }
+#race-adjustments label { font-size: 12px; }
+#race-adjustments input { margin: 3px 0; }
+#race-feedback:not(:empty) { margin-top: 3px; }
+.government-groups h3 { font-size: 13px; margin-bottom: 4px; }
+.helm-choice { min-height: 27px; padding-block: 3px; }
+.maneuver-choice { min-height: 30px; }
+.race-helm { margin-top: 5px; }
+.race-helm .btn, .race-trim-card .btn { min-height: 26px; padding: 4px 8px; }
+#race-program-state { margin-top: 5px; }
+#race-start-alert {
+  flex: none; margin: 0; padding: 5px 10px; border-left: 4px solid #bd5a19;
+  background: #fff0ce; color: #63340d; font-size: 14px; font-weight: 650;
+}
+.race-panels, #race-helm-group { display: none; }
+dialog:has(#race-results) { width: min(700px, 96vw); max-height: 96dvh; }
+.race-results .data-table { margin: 9px 0; }
+#race-results > p:first-child { color: var(--ink); }
+
+@media (min-width: 901px) and (max-height: 860px) {
+  #race-adjustments label { grid-template-columns: minmax(0, 1.25fr) minmax(35px, 1fr) max-content; column-gap: 4px; }
+  #race-adjustments output { white-space: nowrap; }
+  #race-adjustments label span { grid-column: auto; }
+  #race-adjustments kbd { display: none; }
+}
+@media (max-width: 900px), (max-height: 620px), (max-width: 1100px) and (max-height: 735px) {
+  .race-mode .topbar {
+    flex-wrap: nowrap; min-height: 0; padding: 0 8px; gap: 8px;
+  }
+  .race-mode .topbar nav { width: auto; order: 0; flex-wrap: nowrap; }
+  .race-mode .topbar nav button { padding: 0 6px; }
+  .race-mode .brand img { width: 26px; height: 26px; }
+  .race-mode .brand strong { font-size: 20px; }
+  .race-mode .top-end { margin-left: auto; }
+  .race-mode .local, .race-mode .brand span { display: none; }
+  .race-panels { flex: none; display: flex; gap: 4px; }
+  .race-panels button {
+    flex: 1; border: 1px solid var(--line); border-radius: 6px; background: white;
+    padding: 5px 3px; font-size: 13px; font-weight: 650;
+  }
+  .race-panels button[aria-pressed="true"] { background: var(--nav); border-color: var(--nav); color: white; }
+  #regata .race-grid { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  #regata .race-grid > * { grid-area: 1 / 1; display: none; }
+  #regata:is([data-panel="helm"],[data-panel="viewer"]) .race-grid > .viewer { display: flex; }
+  #regata[data-panel="chart"] .race-map-card { display: grid; }
+  #regata[data-panel="trim"] .race-trim-card { display: block; }
+  #regata:not([data-panel="helm"]) .race-government { display: none; }
+  #race-adjustments { gap: clamp(4px, 1.2dvh, 14px) 16px; }
+  #race-adjustments label { font-size: 14px; }
+  #race-helm-group { display: block; margin-right: auto; font-size: 12px; }
+  .government-groups { display: block; }
+  .government-groups section + section { padding: 0; border: 0; }
+  .government-groups h3 { display: none; }
+  #regata:not([data-helm-group="maneuvers"]) section[aria-labelledby="race-maneuvers-title"],
+  #regata[data-helm-group="maneuvers"] section[aria-labelledby="race-courses-title"],
+  #regata[data-helm-group="courses"] .race-helm,
+  #regata[data-helm-group="manual"] #race-courses { display: none; }
+}
+@media (max-width: 680px) {
+  #regata .exercise-head { flex-wrap: nowrap; gap: 6px; }
+  #regata .subline { display: none; }
+  #regata .actions { gap: 4px; }
+  #regata .actions .btn { min-height: 28px; padding: 4px 6px; font-size: 12px; }
+  #regata .race-status { padding: 4px 7px; grid-template-columns: 1fr 1.5fr auto; gap: 3px 6px; font-size: 12px; }
+  .race-status > label { grid-area: 1 / 3 / span 2; }
+  .race-status > label select { display: block; }
+  #regata .race-status small { font-size: 11px; }
+  .race-course-title { display: none; }
+  #regata .telemetry > div { padding: 0 5px; }
+  #regata .telemetry strong { font-size: 16px; white-space: nowrap; }
+  .government-heading { justify-content: flex-start; gap: 4px; }
+  #regata .race-flow { font-size: 11px; }
+  .race-flow, .race-helm { font-size: 12px; }
+  .race-helm { gap: 4px; }
+  .course-row { grid-template-columns: 46px minmax(0, 1fr); gap: 3px; }
+  .course-row > span { font-size: 11px; }
+  #race-results { padding: 8px; }
+  #race-results .data-table { font-size: 11px; }
+  #race-results .data-table :is(th,td) { padding: 4px 2px; }
+}
+@media (max-height: 500px) {
+  .race-mode { --race-gap: 3px; }
+  .race-mode .topbar { height: 31px; }
+  #regata .subline { display: none; }
+  #regata .exercise-head .btn { min-height: 25px; padding: 3px 7px; }
+  #regata .race-status { padding-block: 2px; }
+  #regata .race-status small { font-size: 10px; }
+  #regata .race-status strong { font-size: 13px; }
+  #regata .telemetry { padding: 2px 0; }
+  .government-heading, .government-groups h3 { margin-bottom: 2px; }
+  #race-courses { gap: 2px; }
+  .helm-choice { min-height: 22px; }
+  .race-panels button { padding-block: 3px; }
+  .race-government { padding-block: 4px; }
+  #race-start-alert { padding: 3px 7px; font-size: 12px; }
+  dialog:has(#race-results) :is(.dialog-head,.dialog-foot,.dialog-body) { padding: 5px 12px; }
+  #race-results p { font-size: 12px; margin: 0; }
+  #race-results .data-table :is(th,td) { padding-block: 3px; }
+}
+@media (min-width: 560px) and (max-width: 680px) and (max-height: 500px) {
+  #regata .race-status { grid-template-columns: auto 1fr auto 1fr auto; }
+  .race-status > label { grid-area: auto; }
 }

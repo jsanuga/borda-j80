@@ -63,19 +63,16 @@ export function scoreSegment(race, from, to) {
   if (leg === 0 || leg === 4) {
     const fraction = crossing(from.z, to.z, 0, leg === 0 ? 1 : -1);
     if (fraction === null) return;
+    const x = from.x + (to.x - from.x) * fraction;
+    if (Math.abs(x) > HALF_LINE) return;
     const time = timeAt(fraction);
     if (leg === 0 && time < GUN) {
-      // Hold the boat on the pre-start side; an early approach loses its way.
-      to.z = -0.02;
-      to.speed = 0;
       race.early = true;
       return;
     }
-    const x = from.x + (to.x - from.x) * fraction;
-    if (Math.abs(x) <= HALF_LINE) {
-      race.splits.push(time - GUN);
-      race.early = false;
-    }
+    race.splits.push(time - GUN);
+    race.early = false;
+    if (leg === 4) Object.assign(to, { x, z: 0, t: time });
     return;
   }
   // Leave the mark to port: cross its latitude on the entry side, then
@@ -135,7 +132,6 @@ export function advanceRace(race, weather) {
   Object.assign(applied.wind, weather(state.t + STEP));
   const rudder = advanceRaceManeuver(race);
   advanceRaceBoat(race.boat, rudder, race.program?.phase !== 'sequence');
-  if (state.z < -4 || state.t >= GUN) race.early = false;
   scoreSegment(race, from, state);
   if (Math.round(state.t * 10) % 50 === 0 || race.splits.length === 5) {
     race.track.push([state.x, state.z]);

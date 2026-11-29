@@ -38,11 +38,19 @@ test('salida legal, paso por el extremo incorrecto, rodeos por babor y llegada e
     scoreSegment(r, { x, z, t }, end);
     return end;
   };
-  assert.ok(cross(2, -1, 2, 1, 59.9).z < 0);
+  const early = cross(2, -1, 2, 1, 59.9);
+  assert.equal(early.z, 1);
+  assert.equal(early.speed, 5);
+  assert.equal(r.early, true);
+  assert.equal(r.splits.length, 0);
+  cross(2, 1, 2, 5, 60);
+  assert.equal(r.early, true);
+  cross(2, 5, 2, -2, 61);
   assert.equal(r.splits.length, 0);
   cross(HALF_LINE + 1, -1, HALF_LINE + 1, 1, 60);
   assert.equal(r.splits.length, 0);
   cross(0, -1, 0, 1, 65);
+  assert.equal(r.early, false);
   assert.ok(Math.abs(r.splits[0] - 5.05) < 1e-8);
   cross(1, -1, 1, 1, 66);
   assert.equal(r.splits.length, 1);
@@ -57,11 +65,29 @@ test('salida legal, paso por el extremo incorrecto, rodeos por babor y llegada e
   cross(3, MILE + 2, -3, MILE + 2, 2201);
   cross(80, 1, 80, -1, 2800);
   assert.equal(r.splits.length, 4);
-  cross(0, 1, 0, -1, 2810);
+  const finish = cross(-1, 1, 1, -1, 2810);
   assert.equal(r.splits.length, 5);
+  assert.equal(finish.t, 2810.05);
+  assert.equal(finish.x, 0);
+  assert.equal(finish.z, 0);
   const finished = [...r.splits];
   advanceRace(r, raceWeather(r.seed));
   assert.deepEqual(r.splits, finished);
+});
+test('solo el cruce entre extremos antes de la señal obliga a salir de nuevo', () => {
+  const r = createRace(12);
+  const cross = (x, t) => scoreSegment(r, {x, z: -1, t}, {x, z: 1, t: t + 0.1});
+  cross(HALF_LINE + 1, 50);
+  assert.equal(r.early, false);
+  cross(HALF_LINE, 55);
+  assert.equal(r.early, true);
+  Object.assign(r.boat.state, {t: GUN, z: 25});
+  advanceRace(r, raceWeather(r.seed));
+  assert.equal(r.early, true);
+  assert.deepEqual(r.splits, []);
+  cross(0, GUN - 0.05);
+  assert.equal(r.early, false);
+  assert.deepEqual(r.splits, [0]);
 });
 test('la polar da cuatro tramos con parciales reproducibles que dependen del viento', () => {
   const a = idealRace(100),

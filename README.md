@@ -16,7 +16,7 @@ Para ofrecer la copia portátil mediante GitHub Pages, sube el HTML con el nombr
 
 ## Primer ejercicio
 
-En **Regata**, pulsa **Iniciar presalida** para abrir el minuto de preparación. Busca posición al sur de la línea y crúzala hacia el norte después de la señal. La boya de barlovento está a 1.852 m del centro de la línea. Deja por babor las boyas de barlovento, sotavento y barlovento, en ese orden. Termina la segunda popa cruzando entre los extremos de la línea hacia el sur. La carta permite alternar entre proximidad y recorrido. El reloj admite 1×, 5×, 15× y 30×.
+En **Regata**, pulsa **Iniciar presalida** para abrir el minuto de preparación. Busca posición al sur de la línea y crúzala hacia el norte después de la señal. Si sales antes de tiempo, un aviso indica que debes volver al lado de presalida y cruzar de nuevo. Al completar la segunda vuelta, el reloj se detiene en la línea de llegada y se abre el resultado. Puedes volver a consultarlo con **Resultado**. En pantallas pequeñas usa los botones inferiores para alternar entre visor, carta, trimado y gobierno. La boya de barlovento está a 1.852 m del centro de la línea. Deja por babor las boyas de barlovento, sotavento y barlovento, en ese orden. Termina la segunda popa cruzando entre los extremos de la línea hacia el sur. La carta permite alternar entre proximidad y recorrido. El reloj admite 1×, 5×, 15× y 30×.
 
 Las flechas izquierda y derecha ajustan el rumbo objetivo en pasos de 5°. **Gobierno manual** permite introducir un rumbo de compás. **M**, **F** y **S** cazan las escotas de mayor, foque y spi. Con **Mayús** las largan. **Atajos** abre la tabla completa de los 15 controles. En regata cada pulsación modifica la consigna en cinco puntos mientras el barco sigue navegando.
 

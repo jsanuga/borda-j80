@@ -16,7 +16,7 @@ export function drawRaceMap(canvas, race, local) {
     mark = nextMark(race);
   let scale, cx, cz;
   if (local) {
-    scale = Math.min((w - 48) / 340, (h - 48) / 320);
+    scale = Math.min((w - Math.min(48, w / 3)) / 340, (h - Math.min(48, h / 3)) / 320);
     cx = s.x + bound(mark.x - s.x, -50, 50);
     cz = s.z + bound(mark.z - s.z, -55, 55);
   } else {
@@ -30,7 +30,7 @@ export function drawRaceMap(canvas, race, local) {
       bottom = Math.min(bottom, z);
       top = Math.max(top, z);
     }
-    scale = Math.min((w - 68) / (right - left), (h - 55) / (top - bottom));
+    scale = Math.min((w - Math.min(68, w / 3)) / (right - left), (h - Math.min(55, h / 3)) / (top - bottom));
     cx = (left + right) / 2;
     cz = (bottom + top) / 2;
   }

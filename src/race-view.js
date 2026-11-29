@@ -86,6 +86,7 @@ export function createRaceView() {
   }
   function updatePlay() {
     const finished = race.splits.length === 5;
+    $('race-show-results').hidden = !finished;
     for (const control of $('regata').querySelectorAll(
       '#race-heading,[data-race-choice],[data-race="port"],[data-race="starboard"],[data-race="manual"],[data-rcontrol]',
     )) {
@@ -165,6 +166,10 @@ export function createRaceView() {
     const course = p && !executing ? closestRaceCourse(-p.angle) : null;
     const button = p ? helmButtons.get(course || p.kind) : manualButton;
     if (activeButton !== button) {
+      if (course && p.tasks.length && $('regata').dataset.helmGroup === 'maneuvers') {
+        $('race-helm-group').value = 'courses';
+        $('regata').dataset.helmGroup = 'courses';
+      }
       activeButton?.setAttribute('aria-pressed', 'false');
       button.setAttribute('aria-pressed', 'true');
       activeButton = button;
@@ -242,22 +247,20 @@ export function createRaceView() {
     if (!running) save();
   }
   function results() {
-    const box = $('race-results');
-    box.hidden = race.splits.length !== 5;
-    if (box.hidden) return;
+    if (race.splits.length !== 5) return;
     race.ideal ??= idealRace(race.seed);
     if (race.reference === undefined) race.reference = referenceBoat(race.seed);
     const ref = race.reference?.splits;
     const diff = (v) => (v < 0 ? '−' : '+') + stamp(Math.abs(v));
-    box.innerHTML =
-      '<h2>Resultado de la regata</h2><p>Tu tiempo <strong>' +
+    const body =
+      '<div id="race-results" class="dialog-body race-results"><p>Tu tiempo <strong>' +
       stamp(race.splits[4]) +
       '</strong>' +
       (ref
         ? ' · Diferencia con el J/80 de referencia <strong>' + diff(race.splits[4] - ref[4]) + '</strong>'
         : '') +
       '</p>' +
-      '<div class="race-table-scroll"><table class="data-table"><thead><tr><th>Paso</th><th>Tu barco</th><th>J/80 de referencia</th><th>Diferencia</th><th>Ideal de polar</th></tr></thead><tbody>' +
+      '<table class="data-table"><thead><tr><th>Paso</th><th>Tu barco</th><th>J/80 ref.</th><th>Diferencia</th><th>Polar</th></tr></thead><tbody>' +
       splitNames
         .map(
           (name, i) =>
@@ -274,7 +277,8 @@ export function createRaceView() {
             '</td></tr>',
         )
         .join('') +
-      '</tbody></table></div><p>Tiempos desde la señal. El J/80 de referencia parte de tu posición, gobierna y trima con tu misma física y el mismo viento. La carta muestra su recorrido en línea discontinua.</p><p>El ideal de polar estima el mejor tiempo con cambios de amura instantáneos y pasos de boya sin pérdida.</p>';
+      '</tbody></table><p>Parciales desde la señal. La carta muestra la estela del J/80 de referencia bajo el mismo viento. La polar estima el tiempo con maniobras instantáneas.</p></div>';
+    modal('Resultado de la regata', body, '<button class="btn dark" data-do="close">Volver a la regata</button>');
   }
   function instruments() {
     const s = state(),
@@ -294,8 +298,8 @@ export function createRaceView() {
         slider.nextElementSibling.textContent = value + ' %';
       }
     }
-    $('race-clock-label').textContent = pre ? 'Cuenta atrás' : 'Tiempo de regata';
-    $('race-clock').textContent = clock(pre ? Math.ceil(GUN - s.t) : leg === 5 ? race.splits[4] : s.t - GUN);
+    $('race-clock-label').textContent = pre ? 'Cuenta atrás' : leg === 5 ? 'Tiempo final' : 'Tiempo de regata';
+    $('race-clock').textContent = leg === 5 ? stamp(race.splits[4]) : clock(pre ? Math.ceil(GUN - s.t) : s.t - GUN);
     $('race-stage').textContent = stages[leg];
     $('race-wind').textContent = num(s.tws) + ' kn · ' + (Math.round(s.windDir) % 360) + '°';
     $('race-twa').textContent =
@@ -314,11 +318,18 @@ export function createRaceView() {
           ' · Demora ' +
           (Math.round(compass(Math.atan2(dx, dz) / RAD)) % 360) +
           '°';
+    const alert = $('race-start-alert');
+    if (race.early && leg === 0) {
+      const message = s.z >= 0
+        ? 'Salida anticipada. Vuelve al lado de presalida y cruza de nuevo la línea después de la señal.'
+        : pre ? 'Has vuelto al lado de presalida. Espera la señal para cruzar de nuevo.'
+          : 'Has vuelto al lado de presalida. Cruza de nuevo entre los dos extremos hacia el norte.';
+      if (alert.textContent !== message) alert.textContent = message;
+      alert.hidden = false;
+    } else alert.hidden = true;
     const instructions = [
       pre
-        ? race.early
-          ? 'Demasiado pronto. Has perdido arrancada en la línea.'
-          : 'Maniobra al sur de la línea hasta la señal.'
+        ? 'Maniobra al sur de la línea hasta la señal.'
         : s.z >= 0
           ? 'Vuelve al sur y cruza entre los dos extremos.'
           : 'Cruza la línea hacia el norte entre los dos extremos.',
@@ -346,7 +357,6 @@ export function createRaceView() {
     $('race-feedback').textContent = '';
     adjustments();
     instruments();
-    results();
     updatePlay();
     save();
   }
@@ -382,9 +392,10 @@ export function createRaceView() {
         dirty = true;
         if (race.splits.length === 5) {
           $('race-scale').value = 'course';
-          results();
           pause();
-          $('race-results').scrollIntoView({ block: 'center' });
+          instruments();
+          results();
+          save();
           break;
         }
       }
@@ -403,6 +414,7 @@ export function createRaceView() {
     const action = e.target.closest('[data-race]')?.dataset.race;
     if (!active || !action) return;
     if (action === 'play') play();
+    else if (action === 'results') results();
     else if (action === 'restart') {
       pause();
       modal(
@@ -449,6 +461,17 @@ export function createRaceView() {
     save();
   });
   $('race-group').addEventListener('change', adjustments);
+  document.querySelector('.race-panels').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-race-panel]');
+    if (!button) return;
+    $('regata').dataset.panel = button.dataset.racePanel;
+    for (const item of button.parentElement.querySelectorAll('button'))
+      item.setAttribute('aria-pressed', String(item === button));
+    dirty = true;
+  });
+  $('race-helm-group').addEventListener('change', (event) => {
+    $('regata').dataset.helmGroup = event.target.value;
+  });
   $('race-scale').addEventListener('change', instruments);
   $('race-flow').addEventListener('change', () => {
     dirty = true;

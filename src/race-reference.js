@@ -100,6 +100,7 @@ function sailReference(seed, clearance) {
     tack = -1,
     gybe = 1;
   let nextTrim = 0;
+  let returningToStart = false;
   while (race.splits.length < 5 && race.boat.state.t < 7200) {
     const s = race.boat.state,
       settings = race.boat.applied,
@@ -110,6 +111,13 @@ function sailReference(seed, clearance) {
     }
     let [x, z] = legs[leg][point],
       dist = Math.hypot(x - s.x, z - s.z);
+    if (leg === 0 && s.z >= 0) returningToStart = true;
+    if (leg !== 0 || s.z <= -20) returningToStart = false;
+    if (returningToStart) {
+      x = bound(s.x, -HALF_LINE + 18, HALF_LINE - 18);
+      z = -25;
+      dist = Math.hypot(x - s.x, z - s.z);
+    }
     if (dist < 10 && legs[leg].length > 1) {
       // If a side was missed, go back around; scoring never skips a mark.
       point = (point + 1) % legs[leg].length;
@@ -124,7 +132,7 @@ function sailReference(seed, clearance) {
     if (Math.abs(rel) < 44) angle = 44 * tack;
     else if (Math.abs(rel) > 151 && dist > 115) angle = 151 * gybe;
     settings.heading = compass(s.windDir + angle);
-    if (s.t < GUN && s.z < 0) {
+    if (s.t < GUN && s.z < 0 && !returningToStart) {
       const required = -s.z / Math.max(0.5, GUN - s.t);
       const course = Math.acos(bound(required / Math.max(1, (s.speed * 1852) / 3600), 0.05, 0.95)) / RAD;
       if (s.x < -HALF_LINE + 18) tack = 1;

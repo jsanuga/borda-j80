@@ -141,14 +141,15 @@
         </article>
 
       </section>
-      <section id="regata" hidden>
+      <section id="regata" data-panel="helm" data-helm-group="courses" hidden>
         <div class="exercise-head">
           <div>
-            <h1>Regata barlovento–sotavento</h1>
+            <h1>Regata<span class="race-course-title"> barlovento–sotavento</span></h1>
             <p class="subline">Dos vueltas · 1 milla por tramo · J/80 individual</p>
           </div>
           <div class="actions">
             <button class="btn" data-race="restart">Nueva regata</button>
+            <button class="btn" data-race="results" id="race-show-results" hidden>Resultado</button>
             <button class="btn primary" id="race-play" data-race="play">Iniciar presalida</button>
           </div>
         </div>
@@ -167,31 +168,7 @@
             </select></label
           >
         </div>
-        <article class="card race-government" aria-labelledby="race-government-title">
-          <div class="row-between government-heading">
-            <h2 id="race-government-title">Gobierno</h2>
-            <label class="race-flow"><input type="checkbox" checked id="race-flow" /> Visualizar flujo del viento</label>
-          </div>
-          <div class="government-groups">
-            <section aria-labelledby="race-courses-title">
-              <h3 id="race-courses-title">Rumbos</h3>
-              <div id="race-courses"></div>
-              <div class="race-helm">
-                <button class="btn compact helm-manual" data-race="manual" aria-pressed="false">Gobierno manual</button>
-                <label for="race-heading">Rumbo objetivo</label>
-                <button class="btn compact" data-race="port" aria-label="Restar cinco grados">−5°</button>
-                <span><input type="number" min="0" max="359" step="1" id="race-heading" /> °</span>
-                <button class="btn compact" data-race="starboard" aria-label="Sumar cinco grados">+5°</button>
-              </div>
-            </section>
-            <section aria-labelledby="race-maneuvers-title">
-              <h3 id="race-maneuvers-title">Maniobras</h3>
-              <div id="race-maneuvers"></div>
-              <output id="race-program-state" aria-live="polite"></output>
-              <progress id="race-progress" class="visually-hidden" aria-label="Avance de la maniobra" max="100" value="0" hidden></progress>
-            </section>
-          </div>
-        </article>
+        <p id="race-start-alert" role="alert" hidden></p>
         <div class="race-grid">
           <article class="viewer">
             <div class="viewport race-viewport">
@@ -229,22 +206,50 @@
           <article class="card race-trim-card">
             <div class="row-between">
               <h2>Trimado y pesos</h2>
-              <button class="btn compact" data-do="shortcuts">Atajos</button>
-            </div>
-            <label
-              >Controles
-              <select id="race-group">
+              <select id="race-group" aria-label="Controles de trimado y pesos">
                 <option>Mayor</option>
                 <option>Foque</option>
                 <option>Spi</option>
                 <option>Tripulación</option>
-              </select></label
-            >
+              </select>
+              <button class="btn compact" data-do="shortcuts">Atajos</button>
+            </div>
             <div id="race-adjustments"></div>
             <output id="race-feedback" aria-live="polite"></output>
           </article>
         </div>
-        <article class="card race-results" id="race-results" hidden></article>
+        <div class="race-panels" role="group" aria-label="Panel de regata">
+          <button data-race-panel="viewer" aria-pressed="false">Visor 3D</button>
+          <button data-race-panel="chart" aria-pressed="false">Carta</button>
+          <button data-race-panel="trim" aria-pressed="false">Trimado</button>
+          <button data-race-panel="helm" aria-pressed="true">Gobierno</button>
+        </div>
+        <article class="card race-government" aria-labelledby="race-government-title">
+          <div class="row-between government-heading">
+            <h2 id="race-government-title">Gobierno</h2>
+            <select id="race-helm-group" aria-label="Controles de gobierno"><option value="courses">Rumbos</option><option value="maneuvers">Maniobras</option><option value="manual">Gobierno manual</option></select>
+            <label class="race-flow"><input type="checkbox" checked id="race-flow" /> Visualizar flujo del viento</label>
+          </div>
+          <div class="government-groups">
+            <section aria-labelledby="race-courses-title">
+              <h3 id="race-courses-title">Rumbos</h3>
+              <div id="race-courses"></div>
+              <div class="race-helm">
+                <button class="btn compact helm-manual" data-race="manual" aria-pressed="false">Gobierno manual</button>
+                <label for="race-heading">Rumbo objetivo</label>
+                <button class="btn compact" data-race="port" aria-label="Restar cinco grados">−5°</button>
+                <span><input type="number" min="0" max="359" step="1" id="race-heading" /> °</span>
+                <button class="btn compact" data-race="starboard" aria-label="Sumar cinco grados">+5°</button>
+              </div>
+            </section>
+            <section aria-labelledby="race-maneuvers-title">
+              <h3 id="race-maneuvers-title">Maniobras</h3>
+              <div id="race-maneuvers"></div>
+              <output id="race-program-state" aria-live="polite"></output>
+              <progress id="race-progress" class="visually-hidden" aria-label="Avance de la maniobra" max="100" value="0" hidden></progress>
+            </section>
+          </div>
+        </article>
       </section>
       <section id="maniobras" hidden></section>
       <section id="analisis" hidden></section>

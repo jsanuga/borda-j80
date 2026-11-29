@@ -239,6 +239,7 @@ function gotoPage(name, push = true) {
   if (page === 'regata') raceView?.leave();
   playing = false;
   page = name;
+  document.body.classList.toggle('race-mode', page === 'regata');
   document.querySelectorAll('main>section').forEach((s) => (s.hidden = s.id !== page));
   document.querySelectorAll('.topbar [data-page]').forEach((b) => {
     const active = b.dataset.page === (page === 'regata' ? 'regata' : 'maniobras');
@@ -366,7 +367,7 @@ function help() {
     raceView.pause();
     modal(
       'Cómo regatear',
-      '<div class="dialog-body"><p>Busca posición durante el minuto de presalida. Cruza entre los extremos de la línea hacia el norte después de la señal. Una aproximación prematura te hace perder arrancada.</p><p>Deja las boyas por babor en este orden: barlovento, sotavento y barlovento. Acaba la segunda popa cruzando la línea hacia el sur. La carta indica la distancia y la demora al siguiente objetivo.</p><p>En Gobierno, pulsa un rumbo o una de las cuatro maniobras canónicas. El relleno de su botón indica el avance de las órdenes. Al completarlas queda marcado el rumbo de salida. También puedes gobernar con las flechas o introducir un rumbo. Ajusta las velas mientras navegas y usa el selector de ritmo para acelerar el reloj. Al llegar verás tus parciales y la referencia de polar bajo el mismo viento.</p></div>',
+      '<div class="dialog-body"><p>Busca posición durante el minuto de presalida. Cruza entre los extremos de la línea hacia el norte después de la señal. Si cruzas antes de la señal, vuelve al lado de presalida y cruza de nuevo entre los extremos después de la señal.</p><p>Deja las boyas por babor en este orden: barlovento, sotavento y barlovento. Acaba la segunda popa cruzando la línea hacia el sur. La carta indica la distancia y la demora al siguiente objetivo.</p><p>En Gobierno, pulsa un rumbo o una de las cuatro maniobras canónicas. El relleno de su botón indica el avance de las órdenes. Al completarlas queda marcado el rumbo de salida. También puedes gobernar con las flechas o introducir un rumbo. Ajusta las velas mientras navegas y usa el selector de ritmo para acelerar el reloj. Al llegar verás tus parciales y la referencia de polar bajo el mismo viento.</p></div>',
       '<button class="btn" data-do="shortcuts">Atajos de trimado</button><button class="btn dark" data-do="close">Entendido</button>',
     );
     return;
