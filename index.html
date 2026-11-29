@@ -167,6 +167,31 @@
             </select></label
           >
         </div>
+        <article class="card race-government" aria-labelledby="race-government-title">
+          <div class="row-between government-heading">
+            <h2 id="race-government-title">Gobierno</h2>
+            <label class="race-flow"><input type="checkbox" checked id="race-flow" /> Visualizar flujo del viento</label>
+          </div>
+          <div class="government-groups">
+            <section aria-labelledby="race-courses-title">
+              <h3 id="race-courses-title">Rumbos</h3>
+              <div id="race-courses"></div>
+              <div class="race-helm">
+                <button class="btn compact helm-manual" data-race="manual" aria-pressed="false">Gobierno manual</button>
+                <label for="race-heading">Rumbo objetivo</label>
+                <button class="btn compact" data-race="port" aria-label="Restar cinco grados">−5°</button>
+                <span><input type="number" min="0" max="359" step="1" id="race-heading" /> °</span>
+                <button class="btn compact" data-race="starboard" aria-label="Sumar cinco grados">+5°</button>
+              </div>
+            </section>
+            <section aria-labelledby="race-maneuvers-title">
+              <h3 id="race-maneuvers-title">Maniobras</h3>
+              <div id="race-maneuvers"></div>
+              <output id="race-program-state" aria-live="polite"></output>
+              <progress id="race-progress" class="visually-hidden" aria-label="Avance de la maniobra" max="100" value="0" hidden></progress>
+            </section>
+          </div>
+        </article>
         <div class="race-grid">
           <article class="viewer">
             <div class="viewport race-viewport">
@@ -201,28 +226,7 @@
             <strong id="race-distance"></strong>
             <p id="race-instruction"></p>
           </article>
-        </div>
-        <div class="race-controls">
-          <article class="card">
-            <h2>Gobierno</h2>
-            <label class="race-program">Maniobra
-              <select id="race-maneuver"><option value="">Seleccionar maniobra…</option></select>
-            </label>
-            <div class="race-program-state"><output id="race-program-state" tabindex="-1" aria-live="polite"></output>
-              <button class="btn compact" data-race="endManeuver" hidden>Pasar a manual</button></div>
-            <div class="race-helm">
-              <button class="btn" data-race="port">−5°</button>
-              <label
-                >Rumbo objetivo <input type="number" min="0" max="359" step="1" id="race-heading" /> °</label
-              >
-              <button class="btn" data-race="starboard">+5°</button>
-            </div>
-            <button class="btn" data-race="tack">Cambiar de amura</button>
-            <label class="race-flow"
-              ><input type="checkbox" checked id="race-flow" /> Visualizar flujo del viento</label
-            >
-          </article>
-          <article class="card">
+          <article class="card race-trim-card">
             <div class="row-between">
               <h2>Trimado y pesos</h2>
               <button class="btn compact" data-do="shortcuts">Atajos</button>

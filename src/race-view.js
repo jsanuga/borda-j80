@@ -1,9 +1,14 @@
 import { $, esc, modal, num, stamp } from './interface.js';
 import { createViewer } from './scene.js';
-import { controls, exercises, sailGroups } from './scenarios.js';
-import { overrideRaceControl, startRaceManeuver } from './race-maneuver.js';
+import { controls, exercises, makeExercise, sailGroups } from './scenarios.js';
+import {
+  closestRaceCourse,
+  maneuverProgress,
+  overrideRaceControl,
+  startRaceManeuver,
+} from './race-maneuver.js';
 import { compass } from './course.js';
-import { bound, signed, STEP, RAD } from './simulation.js';
+import { bound, orderedSequence, signed, STEP, RAD } from './simulation.js';
 import { createRace, advanceRace, raceWeather, nextMark, splitNames, GUN, MILE, RACE_MARKS } from './race.js';
 import { idealRace, referenceBoat } from './race-reference.js';
 import { drawRaceMap } from './race-map.js';
@@ -24,8 +29,14 @@ const stages = [
   'Regata terminada',
 ];
 
-export function createRaceView(getCards) {
-  let race = createRace(newSeed());
+function newPlayerRace(seed) {
+  const race = createRace(seed);
+  startRaceManeuver(race, { config: makeExercise('rumbo-45') });
+  return race;
+}
+
+export function createRaceView() {
+  let race;
   try {
     const saved = JSON.parse(localStorage.getItem(storage));
     if (
@@ -38,6 +49,18 @@ export function createRaceView(getCards) {
     )
       race = saved;
   } catch {}
+  race ??= newPlayerRace(newSeed());
+  // Earlier saves only stored the name. Keep canonical orders in progress
+  // and return a previous personal program to manual at its last settings.
+  if (race.program && !race.program.kind) {
+    const match = Object.entries(exercises).find(([, exercise]) => exercise.name === race.program.name);
+    if (
+      match &&
+      JSON.stringify(orderedSequence(makeExercise(match[0]).tasks)) === JSON.stringify(race.program.tasks)
+    )
+      race.program.kind = match[0];
+    else race.program = null;
+  }
   let weather = raceWeather(race.seed),
     running = false,
     active = false,
@@ -64,7 +87,7 @@ export function createRaceView(getCards) {
   function updatePlay() {
     const finished = race.splits.length === 5;
     for (const control of $('regata').querySelectorAll(
-      '#race-heading,#race-maneuver,[data-race="port"],[data-race="starboard"],[data-race="tack"],[data-race="endManeuver"],[data-rcontrol]',
+      '#race-heading,[data-race-choice],[data-race="port"],[data-race="starboard"],[data-race="manual"],[data-rcontrol]',
     )) {
       control.disabled = finished;
     }
@@ -93,34 +116,87 @@ export function createRaceView(getCards) {
     programStatus();
     save();
   }
-  function maneuverOptions() {
-    const input = $('race-maneuver');
-    input.replaceChildren(new Option('Seleccionar maniobra…', ''));
-    const cards = getCards();
-    const sections = [
-      ['Mis maniobras', cards.filter((card) => card.id)],
-      ['Maniobras de partida', cards.filter((card) => !card.id && !exercises[card.config.kind].course)],
-      ['Rumbos de partida', cards.filter((card) => !card.id && exercises[card.config.kind].course)],
-    ];
-    for (const [title, entries] of sections) {
-      if (!entries.length) continue;
-      const group = document.createElement('optgroup');
-      group.label = title;
-      for (const card of entries) group.append(new Option(card.config.name, card.key));
-      input.append(group);
-    }
+  const entries = Object.entries(exercises);
+  const courses = entries.filter(([, exercise]) => exercise.course);
+  function courseRow(side, label, options) {
+    const buttons = options
+      .map(([kind, exercise]) => {
+        const angle = Math.abs(exercise.twa) + '°';
+        return `<button class="helm-choice" data-race-choice="${kind}" aria-pressed="false"
+        aria-label="${esc(exercise.name)} · ${angle}"><span>${esc(exercise.name.split(' · ')[0])}</span><small>${angle}</small></button>`;
+      })
+      .join('');
+    return `<div class="course-row ${side}" role="group" aria-label="${label}"><span>${label}</span><div class="course-options">${buttons}</div></div>`;
   }
+  $('race-courses').innerHTML =
+    courseRow(
+      'starboard',
+      'Estribor',
+      courses.filter(([, e]) => e.twa > 0 && e.twa < 180),
+    ) +
+    courseRow(
+      'port',
+      'Babor',
+      courses.filter(([, e]) => e.twa < 0),
+    ) +
+    courseRow(
+      'neutral',
+      'En el eje',
+      courses.filter(([, e]) => e.twa === 0 || e.twa === 180).sort((a, b) => a[1].twa - b[1].twa),
+    );
+  $('race-maneuvers').innerHTML = entries
+    .filter(([, e]) => !e.course)
+    .map(
+      ([kind, e]) =>
+        `<button class="helm-choice maneuver-choice" data-race-choice="${kind}" aria-pressed="false">${esc(e.name)}<small aria-hidden="true"></small></button>`,
+    )
+    .join('');
+  const helmButtons = new Map(
+    Array.from(document.querySelectorAll('[data-race-choice]'), (button) => [
+      button.dataset.raceChoice,
+      button,
+    ]),
+  );
+  const manualButton = document.querySelector('[data-race="manual"]');
+  let activeButton, progressButton;
   function programStatus() {
     const p = race.program;
-    let label = 'Gobierno manual';
-    if (p) {
-      let phase = p.tasks.length ? 'Completada · manteniendo el rumbo de salida' : 'Manteniendo el rumbo';
-      if (p.phase === 'approach') phase = 'Buscando el rumbo de entrada';
-      if (p.phase === 'sequence') phase = 'Ejecutando la secuencia';
-      label = p.name + ' · ' + phase;
+    const executing = p && p.phase !== 'hold';
+    const course = p && !executing ? closestRaceCourse(-p.angle) : null;
+    const button = p ? helmButtons.get(course || p.kind) : manualButton;
+    if (activeButton !== button) {
+      activeButton?.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-pressed', 'true');
+      activeButton = button;
     }
+    const progress = $('race-progress');
+    progress.hidden = !executing;
+    const timedButton = p?.tasks.length ? helmButtons.get(p.kind) : null;
+    if (progressButton && timedButton !== progressButton) {
+      progressButton.style.removeProperty('--progress');
+      progressButton.querySelector('small').textContent = '';
+    }
+    progressButton = timedButton;
+    if (timedButton) {
+      const percent = maneuverProgress(p);
+      const number = timedButton.querySelector('small');
+      if (number.textContent !== percent + ' %') {
+        number.textContent = percent + ' %';
+        timedButton.style.setProperty('--progress', percent / 100);
+        progress.value = percent;
+      }
+    }
+    let label = 'Gobierno manual';
+    if (executing)
+      label = p.name + (p.phase === 'approach' ? ' · Buscando el rumbo de entrada' : ' · En ejecución');
+    else if (p)
+      label =
+        (p.tasks.length ? p.name + ' completada · ' : '') +
+        exercises[course].name +
+        ' · ' +
+        Math.round(Math.abs(signed(p.angle))) +
+        '° de viento real';
     if ($('race-program-state').textContent !== label) $('race-program-state').textContent = label;
-    document.querySelector('[data-race="endManeuver"]').hidden = !p;
   }
   function adjustments() {
     const group = $('race-group').value,
@@ -222,7 +298,8 @@ export function createRaceView(getCards) {
     $('race-clock').textContent = clock(pre ? Math.ceil(GUN - s.t) : leg === 5 ? race.splits[4] : s.t - GUN);
     $('race-stage').textContent = stages[leg];
     $('race-wind').textContent = num(s.tws) + ' kn · ' + (Math.round(s.windDir) % 360) + '°';
-    $('race-twa').textContent = Math.round(Math.abs(s.twa)) + '° ' + (s.twa < 0 ? 'Bab.' : 'Er.');
+    $('race-twa').textContent =
+      Math.round(Math.abs(s.twa)) + '° · ' + exercises[closestRaceCourse(s.twa)].name;
     $('race-speed').textContent = num(s.speed);
     $('race-aws').textContent = num(s.aws);
     $('race-heel').textContent = num(Math.abs(s.heel)) + '° ' + (s.heel >= 0 ? 'Er.' : 'Bab.');
@@ -259,7 +336,7 @@ export function createRaceView(getCards) {
     drawRaceMap($('race-map'), race, $('race-scale').value === 'local');
   }
   function reset(same) {
-    race = createRace(same ? race.seed : newSeed());
+    race = newPlayerRace(same ? race.seed : newSeed());
     weather = raceWeather(race.seed);
     remainder = 0;
     running = false;
@@ -276,7 +353,6 @@ export function createRaceView(getCards) {
   function open() {
     active = true;
     dirty = true;
-    maneuverOptions();
     if (viewer === undefined) {
       try {
         viewer = createViewer($('race-sea'), () => {
@@ -337,10 +413,9 @@ export function createRaceView(getCards) {
     } else if (action === 'repeat' || action === 'fresh') {
       $('dialog').close();
       reset(action === 'repeat');
-    } else if (action === 'endManeuver') heading(state().heading);
+    } else if (action === 'manual' && race.program) heading(state().heading);
     else if (action === 'port' || action === 'starboard')
       heading(settings().heading + (action === 'port' ? -5 : 5));
-    else if (action === 'tack') heading(state().windDir + signed(state().windDir - settings().heading));
     else if (action === 'camera') {
       cameraIndex = (cameraIndex + 1) % directions.length;
       viewer?.setView(directions[cameraIndex]);
@@ -354,11 +429,10 @@ export function createRaceView(getCards) {
   $('race-heading').addEventListener('change', (e) => {
     if (e.target.reportValidity() && e.target.value !== '') heading(+e.target.value);
   });
-  $('race-maneuver').addEventListener('change', (event) => {
-    const card = getCards().find((entry) => entry.key === event.target.value);
-    event.target.value = '';
-    if (!card) return;
-    const error = startRaceManeuver(race, card);
+  document.querySelector('.race-government').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-race-choice]');
+    if (!button || button.disabled) return;
+    const error = startRaceManeuver(race, { config: makeExercise(button.dataset.raceChoice) });
     $('race-feedback').textContent = error;
     if (error) {
       pause();
@@ -371,7 +445,6 @@ export function createRaceView(getCards) {
     }
     adjustments();
     instruments();
-    $('race-program-state').focus({ preventScroll: true });
     dirty = true;
     save();
   });

@@ -12,6 +12,37 @@ import {
   stepSequence,
 } from './simulation.js';
 
+const courses = Object.entries(exercises).filter(([, exercise]) => exercise.course);
+
+export function closestRaceCourse(twa) {
+  let nearest,
+    minDistance = Infinity;
+  for (const [kind, course] of courses) {
+    const distance = Math.abs(signed(twa - course.twa));
+    if (distance < minDistance) {
+      nearest = kind;
+      minDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+// Measure the crew's work on the live timeline. Parallel orders, delayed
+// starts and sail signals can change how long a maneuver actually takes.
+export function maneuverProgress(program) {
+  if (program.phase === 'hold') return 100;
+  if (program.phase === 'approach') return 0;
+  let work = 0,
+    total = 0;
+  for (const task of program.tasks) {
+    const duration = Math.max(STEP, task.duration);
+    total += duration;
+    const span = program.spans[task.id];
+    if (span) work += span.end != null ? duration : bound(program.elapsed - span.start, 0, duration);
+  }
+  return total ? Math.min(99, Math.floor((100 * work) / total)) : 0;
+}
+
 export function startRaceManeuver(race, card) {
   if (race.splits.length === 5) return 'La regata ha terminado.';
   const config = programmingCopy(card.config);
@@ -26,6 +57,7 @@ export function startRaceManeuver(race, card) {
     rig: config.rig,
   });
   race.program = {
+    kind: config.kind,
     name: config.name,
     angle,
     phase: config.tasks.length ? 'approach' : 'hold',

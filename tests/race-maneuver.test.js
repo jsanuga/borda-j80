@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { defaultWind, exercises, makeExercise } from '../src/scenarios.js';
 import { advanceRace, createRace, raceWeather } from '../src/race.js';
 import { libraryCards, newPersonalManeuver, programmingCopy } from '../src/library.js';
-import { startRaceManeuver, overrideRaceControl } from '../src/race-maneuver.js';
+import {
+  closestRaceCourse,
+  maneuverProgress,
+  startRaceManeuver,
+  overrideRaceControl,
+} from '../src/race-maneuver.js';
 import { signed, simulate } from '../src/simulation.js';
 
 const card = (kind) => ({ config: makeExercise(kind) });
@@ -54,26 +59,34 @@ test('los doce rumbos conservan ángulo y amura cuando el viento de regata pasa 
 });
 
 test('las cuatro secuencias se completan en viento variable y se reanudan a mitad de ejecución', () => {
-  for (const [kind, exitAngle] of [
-    ['tack', 46],
-    ['gybe', -217],
-    ['hoist', -139],
-    ['drop', -47],
+  for (const [kind, exitAngle, exitCourse] of [
+    ['tack', 46, 'rumbo--45'],
+    ['gybe', -217, 'rumbo--150'],
+    ['hoist', -139, 'rumbo-150'],
+    ['drop', -47, 'rumbo-45'],
   ]) {
     const race = createRace(42),
       weather = raceWeather(42),
       c = card(kind);
     race.boat.state.z = -1800;
     assert.equal(startRaceManeuver(race, c), '');
-    for (let i = 0; i < 1600 && race.program.elapsed < 6; i++) advanceRace(race, weather);
+    assert.equal(maneuverProgress(race.program), 0);
+    for (let i = 0; i < 1600 && race.program.elapsed < 8; i++) advanceRace(race, weather);
     assert.equal(race.program.phase, 'sequence', kind);
+    let progress = maneuverProgress(race.program);
+    assert.ok(progress > 0 && progress < 100, kind);
     const restored = JSON.parse(JSON.stringify(race));
     for (let i = 0; i < 600; i++) {
       advanceRace(race, weather);
       advanceRace(restored, weather);
+      const next = maneuverProgress(race.program);
+      assert.ok(next >= progress);
+      assert.equal(next === 100, race.program.phase === 'hold');
+      progress = next;
     }
     assert.deepEqual(race, restored);
     assert.equal(race.program.phase, 'hold', kind);
+    assert.equal(closestRaceCourse(-race.program.angle), exitCourse);
     assert.ok(Math.abs(signed(race.boat.applied.heading - race.boat.state.windDir - exitAngle)) < 1e-6);
     assert.ok(Math.abs(signed(race.boat.state.heading - race.boat.applied.heading)) < 6);
     for (const task of c.config.tasks) {
