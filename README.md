@@ -6,7 +6,9 @@ Aplicación local de Three.js para programar cinco tripulantes, reproducir manio
 
 En la carpeta del proyecto, ejecuta `npm start` y abre [Borda en el navegador](http://localhost:4180/). El comando compila los archivos y sirve la aplicación en el puerto 4180 de la interfaz local. Las dependencias ya instaladas permiten arrancar sin internet. Para preparar una copia nueva desde el código fuente, instala Node.js 22 y ejecuta `npm ci` una vez.
 
-Para instalarla en el portátil del club, abre esa misma dirección en Chrome o Edge. Espera al indicador **Disponible sin conexión** e instala Borda desde el menú del navegador. Conserva el mismo perfil y dirección al volver a abrirla. El servicio de caché conserva todos los módulos, iconos y recursos del visor. Las maniobras, el borrador y los intentos se guardan en ese perfil.
+La aplicación se abre en **Regata**. Puedes pasar a **Maniobras** desde la cabecera o pulsar **?** para consultar la ayuda de ambas pantallas.
+
+Para instalarla en el portátil del club, abre esa misma dirección en Chrome o Edge e instala Borda desde el menú del navegador. Conserva el mismo perfil y dirección al volver a abrirla. El servicio de caché conserva todos los módulos, iconos y recursos del visor. Las maniobras, el borrador y los intentos se guardan en ese perfil.
 
 ## Compartir la versión 2
 

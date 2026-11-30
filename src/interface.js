@@ -189,14 +189,14 @@ export function renderTimeline(config, run) {
     : '';
 }
 
-export function modal(title, body, footer = '') {
+export function modal(title, body, footer = '', { showClose = true } = {}) {
   const dialog = $('dialog');
   $('dialog-content').innerHTML =
     '<div class="dialog-head"><h2>' +
     esc(title) +
-    '</h2><button class="bare" data-do="close" aria-label="Cerrar">' +
-    icon('close') +
-    '</button></div>' +
+    '</h2>' +
+    (showClose ? '<button class="bare" data-do="close" aria-label="Cerrar">' + icon('close') + '</button>' : '') +
+    '</div>' +
     body +
     (footer ? '<div class="dialog-foot">' + footer + '</div>' : '');
   if (!dialog.open) dialog.showModal();

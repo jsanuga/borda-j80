@@ -48,7 +48,7 @@ if (!db.saved.some((entry) => entry.id === saveId)) saveId = null;
 let t = 0,
   playing = false,
   rate = 1,
-  page = 'maniobras',
+  page = null,
   tab = 'wind',
   sail = 'Mayor',
   flow = db.flow !== false;
@@ -61,7 +61,6 @@ let viewer = null,
   lastStamp = -1;
 let activeSave = null,
   refs = [],
-  installEvent = null,
   noticeTimer;
 const dialog = $('dialog'),
   viewport = $('viewport');
@@ -235,7 +234,7 @@ function writeRoute(push = false) {
   else history.replaceState(null, '', hash);
 }
 function gotoPage(name, push = true) {
-  if (!['maniobras', 'analisis', 'simulador', 'regata'].includes(name)) name = 'maniobras';
+  if (!['maniobras', 'analisis', 'simulador', 'regata'].includes(name)) name = 'regata';
   if (page === 'regata') raceView?.leave();
   playing = false;
   page = name;
@@ -363,24 +362,14 @@ function openEditor(id) {
   taskModal(config, task || fresh, !task);
 }
 function help() {
-  if (page === 'regata') {
-    raceView.pause();
-    modal(
-      'Cómo regatear',
-      '<div class="dialog-body"><p>Busca posición durante el minuto de presalida. Cruza entre los extremos de la línea hacia el norte después de la señal. Si cruzas antes de la señal, vuelve al lado de presalida y cruza de nuevo entre los extremos después de la señal.</p><p>Deja las boyas por babor en este orden: barlovento, sotavento y barlovento. Acaba la segunda popa cruzando la línea hacia el sur. La carta indica la distancia y la demora al siguiente objetivo.</p><p>En Gobierno, pulsa un rumbo o una de las cuatro maniobras canónicas. El relleno de su botón indica el avance de las órdenes. Al completarlas queda marcado el rumbo de salida. También puedes gobernar con las flechas o introducir un rumbo. Ajusta las velas mientras navegas y usa el selector de ritmo para acelerar el reloj. Al llegar verás tus parciales y la referencia de polar bajo el mismo viento.</p></div>',
-      '<button class="btn" data-do="shortcuts">Atajos de trimado</button><button class="btn dark" data-do="close">Entendido</button>',
-    );
-    return;
-  }
+  if (page === 'regata') raceView.pause();
   modal(
-    'Cómo entrenar',
-    '<div class="dialog-body"><p><strong>1. Prepara el ejercicio.</strong> Abre una tarjeta de Maniobras y ajusta las velas y la tripulación con el viento común de programación.</p><p><strong>2. Programa la tripulación.</strong> Pulsa una tarea para editarla. Arrástrala horizontalmente para cambiar su retraso. Las tareas enlazadas se desplazan con ella.</p><p><strong>3. Observa y compara.</strong> Usa Espacio para reproducir o pausar. Arrastra el barco para orbitar y usa la rueda para acercarte. En Análisis puedes superponer dos intentos de la misma tarjeta con el mismo viento.</p><p><strong>Uso sin conexión.</strong> ' +
-      (portable
-        ? 'Guarda la copia portátil en tu equipo y ábrela con el mismo navegador para retomar tus ejercicios.'
-        : 'Abre la aplicación una vez hasta que aparezca «Disponible sin conexión». Puedes instalar Borda desde el menú de Chrome o Edge.') +
-      '</p><p>Velocidad de referencia según el certificado ORC One Design 2022. Forma de las velas, flujo y evolución de las maniobras son aproximaciones dinámicas.</p><p><a href="https://data.orc.org/public/od/2022/j80.od.html?nav=1" target="_blank" rel="noreferrer">Polar ORC del J/80</a> · <a href="https://www.northsails.com/en-es/blogs/north-sails-blog/j80-tuning-guide" target="_blank" rel="noreferrer">Guía de North Sails</a></p></div>',
-    (installEvent ? '<button class="btn" data-do="install">Instalar Borda</button>' : '') +
-      '<button class="btn dark" data-do="close">Entendido</button>',
+    'Ayuda',
+    '<div class="dialog-body">' +
+      '<p><strong>Regata.</strong> Completa dos vueltas entre barlovento y sotavento. Ajusta las velas y mueve a la tripulación según cambie el viento. En meta puedes comparar tu tiempo con el del barco de referencia.</p>' +
+      '<p><strong>Maniobras.</strong> Elige un rumbo o una maniobra. En el simulador puedes probar el trimado y programar las tareas de la tripulación. En Análisis puedes comparar tu ejecución con la solución canónica.</p></div>',
+    '<button class="btn dark" data-do="close">Entendido</button>',
+    { showClose: false },
   );
 }
 
@@ -482,13 +471,6 @@ const actions = {
   endSplit: () => {
     setSplit(false);
     seek(Math.min(t, run.duration));
-  },
-  install: async () => {
-    if (installEvent) {
-      await installEvent.prompt();
-      installEvent = null;
-      dialog.close();
-    }
   },
 };
 let suppressClickUntil = 0;
@@ -781,22 +763,8 @@ window.addEventListener('pagehide', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && page === 'regata') raceView.pause();
 });
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installEvent = e;
-});
-if (portable) {
-  $('local-status').textContent = 'Copia portátil';
-} else if ('serviceWorker' in navigator) {
-  navigator.serviceWorker
-    .register('./sw.js')
-    .then(() => navigator.serviceWorker.ready)
-    .then(() => {
-      $('local-status').textContent = 'Disponible sin conexión';
-    })
-    .catch(() => {
-      $('local-status').textContent = 'Sesión local';
-    });
+if (!portable && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Caché sin conexión', error));
 }
 refreshHead();
 currentPanel();

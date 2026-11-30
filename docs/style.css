@@ -148,19 +148,6 @@ small {
   align-items: center;
   gap: 20px;
 }
-.local {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-  color: #cfdfda;
-}
-.local b {
-  background: var(--mint);
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
 .help {
   color: #c4d1d2;
   display: grid;
@@ -1487,9 +1474,6 @@ dialog::backdrop {
     width: 30px;
     height: 30px;
   }
-  .local {
-    font-size: 12px;
-  }
   .exercise-head,
   .page-head {
     align-items: flex-start;
@@ -1693,7 +1677,7 @@ dialog:has(#race-results) { width: min(700px, 96vw); max-height: 96dvh; }
   .race-mode .brand img { width: 26px; height: 26px; }
   .race-mode .brand strong { font-size: 20px; }
   .race-mode .top-end { margin-left: auto; }
-  .race-mode .local, .race-mode .brand span { display: none; }
+  .race-mode .brand span { display: none; }
   .race-panels { flex: none; display: flex; gap: 4px; }
   .race-panels button {
     flex: 1; border: 1px solid var(--line); border-radius: 6px; background: white;
